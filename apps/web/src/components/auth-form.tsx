@@ -1,16 +1,19 @@
 "use client";
 
+import { Building2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import type { OAuthProviderId } from "@/server/auth";
+import type { SsoLoginButtonInfo } from "@/server/oidc";
 
 interface AuthFormProps {
   mode: "login" | "register";
   signupAllowed: boolean;
   oauthProviders?: OAuthProviderId[];
+  ssoProviders?: SsoLoginButtonInfo[];
 }
 
 function GitHubIcon() {
@@ -44,7 +47,12 @@ function GoogleIcon() {
   );
 }
 
-export function AuthForm({ mode, signupAllowed, oauthProviders = [] }: AuthFormProps) {
+export function AuthForm({
+  mode,
+  signupAllowed,
+  oauthProviders = [],
+  ssoProviders = [],
+}: AuthFormProps) {
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
   const router = useRouter();
@@ -54,9 +62,9 @@ export function AuthForm({ mode, signupAllowed, oauthProviders = [] }: AuthFormP
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<OAuthProviderId | null>(null);
+  const [oauthLoading, setOauthLoading] = useState<string | null>(null);
 
-  async function handleOAuthSignIn(provider: OAuthProviderId) {
+  async function handleOAuthSignIn(provider: string) {
     setError(null);
     setOauthLoading(provider);
     try {
@@ -65,11 +73,11 @@ export function AuthForm({ mode, signupAllowed, oauthProviders = [] }: AuthFormP
         callbackURL: "/",
       });
       if (res?.error) {
-        setError(res.error.message ?? `OAuth sign-in with ${provider} failed`);
+        setError(res.error.message ?? `Sign-in with ${provider} failed`);
         setOauthLoading(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "OAuth sign-in failed");
+      setError(err instanceof Error ? err.message : "OAuth / SSO sign-in failed");
       setOauthLoading(null);
     }
   }
@@ -110,7 +118,8 @@ export function AuthForm({ mode, signupAllowed, oauthProviders = [] }: AuthFormP
     }
   }
 
-  const canShowOAuth = oauthProviders.length > 0 && (mode === "login" || signupAllowed);
+  const canShowOAuth =
+    (oauthProviders.length > 0 || ssoProviders.length > 0) && (mode === "login" || signupAllowed);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[var(--color-canvas)] px-4">
@@ -158,6 +167,22 @@ export function AuthForm({ mode, signupAllowed, oauthProviders = [] }: AuthFormP
                 </span>
               </button>
             )}
+            {ssoProviders.map((sso) => (
+              <button
+                key={sso.providerId}
+                type="button"
+                disabled={Boolean(oauthLoading) || submitting}
+                onClick={() => handleOAuthSignIn(sso.providerId)}
+                className="btn btn-secondary w-full"
+              >
+                <Building2 size={15} />
+                <span>
+                  {oauthLoading === sso.providerId
+                    ? tCommon("loading")
+                    : `${t("continueWithSso")} · ${sso.name}`}
+                </span>
+              </button>
+            ))}
             <div className="my-1 flex items-center gap-3">
               <span className="h-px flex-1 bg-[var(--color-hairline)]" />
               <span className="type-mono-eyebrow !text-[11px]">{t("orEmail")}</span>

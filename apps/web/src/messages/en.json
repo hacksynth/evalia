@@ -18,8 +18,10 @@
     "subjects": "Subjects",
     "practice": "Spaced Practice",
     "exams": "Exams",
+    "templates": "Templates",
     "analytics": "Analytics",
     "settings": "Settings",
+    "installApp": "Install PWA",
     "collapseSidebar": "Toggle sidebar",
     "switchTheme": "Toggle theme",
     "switchLocale": "Switch language"
@@ -38,7 +40,7 @@
     "subjectsEmptyDesc": "Upload PDF/Markdown/TXT/Web sources or define a study goal to build your first Knowledge Concept Tree.",
     "atRiskTitle": "At-Risk Concepts",
     "masteryOverviewTitle": "Mastery Semantics",
-    "phase1Ready": "v0.2 active: OAuth, S3/R2/MinIO storage, Vision PDF & Docling/MinerU parsers, Anki/Markdown/JSON backup interop, and Learning Analytics.",
+    "phase1Ready": "v0.3 active: CAT adaptive diagnostic mode, read-only subject/deck sharing & community templates, mobile PWA with offline FSRS sync, and Enterprise/Campus OIDC SSO.",
     "status": {
       "unstarted": "Unstarted",
       "learning": "Learning",
@@ -62,6 +64,7 @@
     "signupDisabled": "Public registration is currently disabled by the administrator.",
     "continueWithGitHub": "Continue with GitHub",
     "continueWithGoogle": "Continue with Google",
+    "continueWithSso": "Continue with SSO",
     "orEmail": "or continue with email"
   },
   "settings": {
@@ -104,6 +107,17 @@
     "saveParsers": "Save Parser Settings",
     "storageTitle": "Object Storage & OAuth Status",
     "storageDesc": "Active file storage backend (Local FS or S3 / Cloudflare R2 / MinIO) and configured OAuth identity providers.",
-    "testStorage": "Test Storage"
+    "testStorage": "Test Storage",
+    "ssoTitle": "Enterprise / Campus OIDC SSO",
+    "ssoDesc": "Connect Keycloak, Microsoft Entra ID, Okta, Auth0, Authentik, Casdoor, or any standard OpenID Connect provider with PKCE and optional email domain allowlists.",
+    "noSsoProviders": "No OIDC SSO providers configured yet. Add one below or set EVALIA_OIDC_* environment variables.",
+    "ssoDisplayName": "Display Name",
+    "ssoProviderSlug": "Provider Slug (used in Callback URL)",
+    "ssoPreset": "Identity Provider Preset",
+    "ssoIssuerUrl": "Issuer or Discovery URL",
+    "ssoAllowedDomains": "Allowed Email Domains (optional, comma-separated)",
+    "ssoAutoProvision": "Auto-provision new accounts on first SSO login",
+    "ssoTestDiscovery": "Test Discovery",
+    "ssoAddProvider": "Add OIDC Provider"
   }
 }

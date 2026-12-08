@@ -18,6 +18,7 @@ import {
   PanelRightOpen,
   Plus,
   Send,
+  Share2,
   Sparkles,
   Trash2,
   Upload,
@@ -155,6 +156,43 @@ export function StudyWorkspace({
   const [tutorInput, setTutorInput] = useState("");
   const [sendingTutor, setSendingTutor] = useState(false);
   const [convertingMsgId, setConvertingMsgId] = useState<string | null>(null);
+  const [sharingSubject, setSharingSubject] = useState(false);
+
+  async function handleQuickShareSubject() {
+    if (sharingSubject) return;
+    setSharingSubject(true);
+    try {
+      const res = await fetch("/api/shares", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectId: subject.id,
+          shareType: "subject",
+          includeLessons: true,
+          includePractice: true,
+          isPublic: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error ?? "Failed to create share link", "error");
+        return;
+      }
+      const shareUrl = `${window.location.origin}/share/${data.share.slug}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch {
+        // clipboard may be blocked in non-HTTPS contexts
+      }
+      notify(
+        isZh
+          ? `已生成只读分享链接并复制：${shareUrl}`
+          : `Read-only share link copied: ${shareUrl}`,
+      );
+    } finally {
+      setSharingSubject(false);
+    }
+  }
 
   const [feedbackBanner, setFeedbackBanner] = useState<{
     type: "info" | "error";
@@ -519,6 +557,18 @@ export function StudyWorkspace({
             <FileCheck2 size={14} />
             <span>{isZh ? "模拟考试" : "Exams"}</span>
           </Link>
+          <button
+            type="button"
+            disabled={sharingSubject || nodes.length === 0}
+            onClick={() => void handleQuickShareSubject()}
+            className="btn btn-secondary btn-sm"
+            title={isZh ? "生成只读分享链接" : "Create read-only share link"}
+          >
+            <Share2 size={14} />
+            <span className="hidden sm:inline">
+              {sharingSubject ? (isZh ? "分享中..." : "Sharing...") : isZh ? "分享" : "Share"}
+            </span>
+          </button>
           <Link
             href={`/analytics?subjectId=${subject.id}`}
             className="btn btn-secondary btn-sm no-underline"

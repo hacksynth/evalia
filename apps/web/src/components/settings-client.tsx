@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, HardDrive, Plus, Trash2, XCircle, Zap } from "lucide-react";
+import type { OidcProviderPreset, OidcProviderPublicInfo } from "@evalia/core";
+import { Building2, CheckCircle2, HardDrive, Plus, Trash2, XCircle, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -34,6 +35,8 @@ interface SettingsClientProps {
   initialParserConfig: PublicParserConfig;
   storageInfo: StorageRuntimeInfo;
   oauthProviders: OAuthProviderId[];
+  initialSsoProviders: OidcProviderPublicInfo[];
+  appUrl: string;
 }
 
 export function SettingsClient({
@@ -44,6 +47,8 @@ export function SettingsClient({
   initialParserConfig,
   storageInfo,
   oauthProviders,
+  initialSsoProviders,
+  appUrl,
 }: SettingsClientProps) {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
@@ -116,6 +121,117 @@ export function SettingsClient({
     message: string;
     latencyMs: number;
   } | null>(null);
+
+  // Enterprise / Campus OIDC SSO (v0.3)
+  const [ssoList, setSsoList] = useState<OidcProviderPublicInfo[]>(initialSsoProviders);
+  const [ssoName, setSsoName] = useState("");
+  const [ssoProviderId, setSsoProviderId] = useState("campus-oidc");
+  const [ssoPreset, setSsoPreset] = useState<OidcProviderPreset>("oidc_generic");
+  const [ssoIssuerUrl, setSsoIssuerUrl] = useState("");
+  const [ssoClientId, setSsoClientId] = useState("");
+  const [ssoClientSecret, setSsoClientSecret] = useState("");
+  const [ssoScopes, setSsoScopes] = useState("openid profile email");
+  const [ssoAllowedDomains, setSsoAllowedDomains] = useState("");
+  const [ssoPkce, setSsoPkce] = useState(true);
+  const [ssoAutoProvision, setSsoAutoProvision] = useState(true);
+  const [savingSso, setSavingSso] = useState(false);
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  const [testingSso, setTestingSso] = useState(false);
+  const [ssoTestResult, setSsoTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    latencyMs: number;
+  } | null>(null);
+
+  async function handleTestSsoDiscovery(urlToTest?: string) {
+    const target = (urlToTest ?? ssoIssuerUrl).trim();
+    if (!target) return;
+    setTestingSso(true);
+    setSsoTestResult(null);
+    try {
+      const res = await fetch("/api/settings/sso/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ issuerUrl: target }),
+      });
+      const data = await res.json();
+      if (data.ok && data.document) {
+        setSsoTestResult({
+          ok: true,
+          message: `Issuer verified: ${data.document.issuer}`,
+          latencyMs: data.latencyMs ?? 0,
+        });
+      } else {
+        setSsoTestResult({
+          ok: false,
+          message: data.error ?? "OIDC Discovery failed",
+          latencyMs: data.latencyMs ?? 0,
+        });
+      }
+    } finally {
+      setTestingSso(false);
+    }
+  }
+
+  async function handleAddSsoProvider(e: React.FormEvent) {
+    e.preventDefault();
+    setSsoError(null);
+    setSavingSso(true);
+    try {
+      const res = await fetch("/api/settings/sso", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerId: ssoProviderId,
+          name: ssoName,
+          preset: ssoPreset,
+          issuerUrl: ssoIssuerUrl,
+          clientId: ssoClientId,
+          clientSecret: ssoClientSecret || undefined,
+          scopes: ssoScopes,
+          allowedDomains: ssoAllowedDomains,
+          pkce: ssoPkce,
+          autoProvision: ssoAutoProvision,
+          isEnabled: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSsoError(data.error ?? "Failed to create OIDC SSO provider");
+        return;
+      }
+      setSsoList(data.providers ?? []);
+      setSsoName("");
+      setSsoIssuerUrl("");
+      setSsoClientId("");
+      setSsoClientSecret("");
+      setSsoAllowedDomains("");
+    } finally {
+      setSavingSso(false);
+    }
+  }
+
+  async function handleToggleSsoProvider(id: string, isEnabled: boolean) {
+    const res = await fetch("/api/settings/sso", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, isEnabled }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSsoList(data.providers ?? []);
+    }
+  }
+
+  async function handleDeleteSsoProvider(id: string) {
+    const res = await fetch(`/api/settings/sso?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSsoList(data.providers ?? []);
+    }
+  }
 
   async function handleAddProvider(e: React.FormEvent) {
     e.preventDefault();
@@ -873,7 +989,258 @@ export function SettingsClient({
         )}
       </section>
 
-      {/* 6. Admin Self-Hosting Access Control */}
+      {/* 6. Enterprise / Campus OIDC SSO (v0.3) */}
+      <section className="feature-card flex flex-col gap-4">
+        <div>
+          <div className="type-mono-eyebrow mb-1">ENTERPRISE / CAMPUS OIDC SSO</div>
+          <h2 className="type-heading-md m-0">{t("ssoTitle")}</h2>
+          <p className="mt-1 text-[13px] text-[var(--color-body)]">{t("ssoDesc")}</p>
+        </div>
+
+        {ssoList.length === 0 ? (
+          <div className="rounded-[8px] border border-dashed border-[var(--color-hairline-strong)] p-4 text-[13px] text-[var(--color-mute)]">
+            {t("noSsoProviders")}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {ssoList.map((sso) => (
+              <div
+                key={sso.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Building2 size={14} className="text-[var(--color-ink)]" />
+                    <span className="text-[14px] font-medium text-[var(--color-ink)]">
+                      {sso.name}
+                    </span>
+                    <span className="badge-mastery" data-status={sso.isEnabled ? "mastered" : "unstarted"}>
+                      {sso.preset}
+                    </span>
+                    <span className="badge-mastery" data-status="practicing">
+                      {sso.source.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--color-mute)]">
+                    <span>ID: {sso.providerId}</span>
+                    <span>Callback: {appUrl.replace(/\/$/, "")}/api/auth/callback/{sso.providerId}</span>
+                    {sso.allowedDomains.length > 0 && (
+                      <span>Domains: {sso.allowedDomains.join(", ")}</span>
+                    )}
+                  </div>
+                </div>
+                {isAdmin && sso.source === "db" && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={testingSso}
+                      onClick={() => void handleTestSsoDiscovery(sso.discoveryUrl)}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      <Zap size={12} />
+                      <span>{tCommon("test")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleSsoProvider(sso.id, !sso.isEnabled)}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      {sso.isEnabled ? "Disable" : "Enable"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteSsoProvider(sso.id)}
+                      className="btn btn-danger btn-sm !px-2"
+                      aria-label="Delete SSO provider"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {isAdmin && (
+          <form
+            onSubmit={handleAddSsoProvider}
+            className="grid grid-cols-1 gap-3 border-t border-[var(--color-hairline)] pt-4 md:grid-cols-2"
+          >
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                {t("ssoDisplayName")}
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="University SSO / Corp Okta"
+                value={ssoName}
+                onChange={(e) => setSsoName(e.target.value)}
+                className="input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                {t("ssoProviderSlug")}
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="campus-oidc"
+                value={ssoProviderId}
+                onChange={(e) => setSsoProviderId(e.target.value)}
+                className="input font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                {t("ssoPreset")}
+              </label>
+              <select
+                value={ssoPreset}
+                onChange={(e) => setSsoPreset(e.target.value as OidcProviderPreset)}
+                className="select"
+              >
+                <option value="oidc_generic">Generic OIDC Discovery</option>
+                <option value="keycloak">Keycloak</option>
+                <option value="microsoft_entra">Microsoft Entra ID (Azure AD)</option>
+                <option value="okta">Okta</option>
+                <option value="auth0">Auth0</option>
+                <option value="authentik">Authentik</option>
+                <option value="casdoor">Casdoor</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                {t("ssoIssuerUrl")}
+              </label>
+              <input
+                type="url"
+                required
+                placeholder="https://sso.university.edu/realms/campus"
+                value={ssoIssuerUrl}
+                onChange={(e) => setSsoIssuerUrl(e.target.value)}
+                className="input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                Client ID
+              </label>
+              <input
+                type="text"
+                required
+                value={ssoClientId}
+                onChange={(e) => setSsoClientId(e.target.value)}
+                className="input font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                Client Secret
+              </label>
+              <input
+                type="password"
+                placeholder="Encrypted with AES-256-GCM"
+                value={ssoClientSecret}
+                onChange={(e) => setSsoClientSecret(e.target.value)}
+                className="input"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                Scopes
+              </label>
+              <input
+                type="text"
+                value={ssoScopes}
+                onChange={(e) => setSsoScopes(e.target.value)}
+                className="input font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                {t("ssoAllowedDomains")}
+              </label>
+              <input
+                type="text"
+                placeholder="university.edu, cs.university.edu"
+                value={ssoAllowedDomains}
+                onChange={(e) => setSsoAllowedDomains(e.target.value)}
+                className="input font-mono"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-5 md:col-span-2">
+              <label className="flex items-center gap-2 text-[13px] text-[var(--color-body)]">
+                <input
+                  type="checkbox"
+                  checked={ssoPkce}
+                  onChange={(e) => setSsoPkce(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--color-primary)]"
+                />
+                <span>PKCE (S256)</span>
+              </label>
+              <label className="flex items-center gap-2 text-[13px] text-[var(--color-body)]">
+                <input
+                  type="checkbox"
+                  checked={ssoAutoProvision}
+                  onChange={(e) => setSsoAutoProvision(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--color-primary)]"
+                />
+                <span>{t("ssoAutoProvision")}</span>
+              </label>
+            </div>
+
+            {ssoError && (
+              <div className="rounded-[6px] bg-[var(--color-error-soft)] px-3 py-2 text-[13px] text-[var(--color-error-deep)] md:col-span-2">
+                {ssoError}
+              </div>
+            )}
+
+            {ssoTestResult && (
+              <div
+                className={`flex items-center gap-1.5 font-mono text-[12px] md:col-span-2 ${
+                  ssoTestResult.ok
+                    ? "text-[var(--color-link)]"
+                    : "text-[var(--color-error-deep)]"
+                }`}
+              >
+                {ssoTestResult.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                <span>
+                  {ssoTestResult.message} ({ssoTestResult.latencyMs}ms)
+                </span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-2">
+              <button
+                type="button"
+                disabled={testingSso || !ssoIssuerUrl.trim()}
+                onClick={() => void handleTestSsoDiscovery()}
+                className="btn btn-secondary btn-sm"
+              >
+                <Zap size={13} />
+                <span>{testingSso ? tCommon("testing") : t("ssoTestDiscovery")}</span>
+              </button>
+              <button type="submit" disabled={savingSso} className="btn btn-primary btn-sm">
+                <Plus size={14} />
+                <span>{savingSso ? tCommon("saving") : t("ssoAddProvider")}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      {/* 7. Admin Self-Hosting Access Control */}
       {isAdmin && (
         <section className="feature-card flex items-center justify-between gap-4">
           <div>

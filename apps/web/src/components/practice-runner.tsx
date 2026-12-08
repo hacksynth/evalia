@@ -1,11 +1,25 @@
 "use client";
 
 import type { PracticePromptData, RubricCriterion } from "@evalia/db";
-import { ArrowLeft, CheckCircle2, RefreshCw, Sparkles, XCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  CloudOff,
+  Download,
+  RefreshCw,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { usePwa } from "@/components/pwa-provider";
+import {
+  enqueueOfflineReview,
+  loadCachedPracticeQueue,
+  saveCachedPracticeQueue,
+} from "@/lib/offline-store";
 
 interface IntervalPreview {
   rating: 1 | 2 | 3 | 4;
@@ -65,12 +79,16 @@ export function PracticeRunner({
 }) {
   const locale = useLocale();
   const isZh = locale === "zh-CN";
+  const { isOnline, pendingSyncCount, syncing, triggerSync, refreshPendingCount } = usePwa();
 
   const [queue, setQueue] = useState<PracticeQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [usingOfflineCache, setUsingOfflineCache] = useState(false);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [includeUpcoming, setIncludeUpcoming] = useState(Boolean(initialIncludeUpcoming));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [completedCount, setCompletedCount] = useState(0);
+  const touchStartX = useRef<number | null>(null);
 
   // Per-card interactive state
   const [mode, setMode] = useState<"exact" | "variant">("exact");
@@ -116,7 +134,39 @@ export function PracticeRunner({
       const res = await fetch(`/api/practice/queue?${qs.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        setQueue(data.queue ?? []);
+        const items: PracticeQueueItem[] = data.queue ?? [];
+        if (data.offlineFallback && items.length === 0) {
+          const cached = await loadCachedPracticeQueue();
+          if (cached && cached.items.length > 0) {
+            setQueue(cached.items);
+            setUsingOfflineCache(true);
+            setCachedAt(cached.savedAt);
+            setCurrentIndex(0);
+            resetCardState();
+            return;
+          }
+        }
+        setQueue(items);
+        setUsingOfflineCache(Boolean(data.offlineFallback));
+        setCurrentIndex(0);
+        resetCardState();
+        if (items.length > 0 && !data.offlineFallback) {
+          void saveCachedPracticeQueue(items);
+          setCachedAt(new Date().toISOString());
+        }
+        return;
+      }
+    } catch {
+      const cached = await loadCachedPracticeQueue();
+      if (cached) {
+        const filtered = cached.items.filter((item) => {
+          if (initialSubjectId && item.subjectId !== initialSubjectId) return false;
+          if (initialConceptNodeId && item.conceptNodeId !== initialConceptNodeId) return false;
+          return true;
+        });
+        setQueue(filtered);
+        setUsingOfflineCache(true);
+        setCachedAt(cached.savedAt);
         setCurrentIndex(0);
         resetCardState();
       }
@@ -201,7 +251,17 @@ export function PracticeRunner({
       return;
     }
 
-    // short_answer -> Rubric AI grading
+    // short_answer -> Rubric AI grading (or self-check fallback when offline)
+    if (!isOnline) {
+      setError(
+        isZh
+          ? "当前处于离线模式，简答题暂不调用 AI 批改；请对照参考答案自评并选择下方 FSRS 档位。"
+          : "Offline mode: AI rubric grading is paused. Compare with the reference answer and self-rate below.",
+      );
+      setRevealed(true);
+      return;
+    }
+
     setGradingShort(true);
     try {
       const res = await fetch(`/api/practice/${currentItem.id}/grade-short-answer`, {
@@ -232,25 +292,58 @@ export function PracticeRunner({
     async (rating: 1 | 2 | 3 | 4) => {
       if (!currentItem || !activePrompt || submittingRating) return;
       setSubmittingRating(true);
-      try {
-        await fetch(`/api/practice/${currentItem.id}/review`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            rating,
-            reviewMode: mode,
-            renderedPrompt: activePrompt,
-            userAnswer:
-              currentItem.itemType === "single_choice" ||
-              currentItem.itemType === "multiple_choice"
-                ? selectedOptions
-                : textAnswer,
-            isCorrect,
-            aiScore: shortGrading?.totalScoreRatio ?? null,
-            aiFeedback: shortGrading ?? null,
-            durationMs: Date.now() - cardStartMs,
-          }),
+
+      const userAnswerPayload =
+        currentItem.itemType === "single_choice" || currentItem.itemType === "multiple_choice"
+          ? selectedOptions
+          : textAnswer;
+      const durationMs = Math.max(0, Date.now() - cardStartMs);
+
+      const saveOffline = async () => {
+        const clientReviewId =
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `offline-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        await enqueueOfflineReview({
+          clientReviewId,
+          practiceItemId: currentItem.id,
+          rating,
+          reviewMode: mode,
+          renderedPrompt: activePrompt,
+          userAnswer: userAnswerPayload,
+          isCorrect,
+          durationMs,
+          reviewedAt: new Date().toISOString(),
         });
+        await refreshPendingCount();
+      };
+
+      try {
+        if (!isOnline) {
+          await saveOffline();
+        } else {
+          try {
+            const res = await fetch(`/api/practice/${currentItem.id}/review`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                rating,
+                reviewMode: mode,
+                renderedPrompt: activePrompt,
+                userAnswer: userAnswerPayload,
+                isCorrect,
+                aiScore: shortGrading?.totalScoreRatio ?? null,
+                aiFeedback: shortGrading ?? null,
+                durationMs,
+              }),
+            });
+            if (!res.ok) {
+              await saveOffline();
+            }
+          } catch {
+            await saveOffline();
+          }
+        }
         setCompletedCount((c) => c + 1);
         setCurrentIndex((idx) => idx + 1);
         resetCardState();
@@ -268,6 +361,8 @@ export function PracticeRunner({
       isCorrect,
       shortGrading,
       cardStartMs,
+      isOnline,
+      refreshPendingCount,
       resetCardState,
     ],
   );
@@ -312,7 +407,48 @@ export function PracticeRunner({
           <span className="type-mono-eyebrow">FSRS SPACED PRACTICE</span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {(!isOnline || usingOfflineCache) && (
+            <span className="badge-mastery" data-status="learning">
+              <CloudOff size={12} />
+              <span>{isZh ? "离线刷卡模式" : "Offline Mode"}</span>
+            </span>
+          )}
+          {pendingSyncCount > 0 && (
+            <button
+              type="button"
+              disabled={!isOnline || syncing}
+              onClick={() => void triggerSync()}
+              className="btn btn-secondary btn-sm"
+            >
+              <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
+              <span className="tabular-nums">
+                {pendingSyncCount} {isZh ? "条待同步" : "to sync"}
+              </span>
+            </button>
+          )}
+          {isOnline && queue.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                void saveCachedPracticeQueue(queue);
+                setCachedAt(new Date().toISOString());
+              }}
+              className="btn btn-secondary btn-sm hidden sm:inline-flex"
+              title={
+                cachedAt
+                  ? isZh
+                    ? `已离线缓存 (${new Date(cachedAt).toLocaleTimeString()})`
+                    : `Cached offline (${new Date(cachedAt).toLocaleTimeString()})`
+                  : isZh
+                    ? "缓存当前队列以便离线刷卡"
+                    : "Cache queue for offline practice"
+              }
+            >
+              <Download size={12} />
+              <span>{isZh ? "离线缓存" : "Cache Offline"}</span>
+            </button>
+          )}
           <span className="tabular-nums font-mono text-[13px] text-[var(--color-body)]">
             {completedCount} / {queue.length}
           </span>
@@ -365,7 +501,26 @@ export function PracticeRunner({
             </div>
           </div>
         ) : (
-          <div className="practice-card">
+          <div
+            className="practice-card"
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStartX.current;
+              const end = e.changedTouches[0]?.clientX ?? null;
+              touchStartX.current = null;
+              if (start === null || end === null) return;
+              const dx = end - start;
+              if (Math.abs(dx) < 64) return;
+              if (!revealed && currentItem.itemType === "flashcard") {
+                setRevealed(true);
+              } else if (revealed) {
+                // Swipe right -> Good (3), Swipe left -> Again (1)
+                void handleRate(dx > 0 ? 3 : 1);
+              }
+            }}
+          >
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="badge-mastery" data-status="mastered">

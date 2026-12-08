@@ -12,6 +12,7 @@ import {
   getEnabledOAuthProviders,
   isSignupAllowed,
 } from "@/server/auth";
+import { listPublicOidcProviders } from "@/server/oidc";
 import { getPublicParserConfig } from "@/server/parser-config";
 import { getStorageRuntimeInfo } from "@/server/storage";
 
@@ -29,6 +30,9 @@ export default async function SettingsPage() {
   const parserConfig = await getPublicParserConfig();
   const storageInfo = getStorageRuntimeInfo();
   const oauthProviders = getEnabledOAuthProviders();
+  const initialSsoProviders = await listPublicOidcProviders();
+  const appUrl =
+    process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
   try {
     const rows = await db
@@ -82,6 +86,8 @@ export default async function SettingsPage() {
         initialParserConfig={parserConfig}
         storageInfo={storageInfo}
         oauthProviders={oauthProviders}
+        initialSsoProviders={initialSsoProviders}
+        appUrl={appUrl}
       />
     </AppShell>
   );

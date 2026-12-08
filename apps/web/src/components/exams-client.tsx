@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, FileCheck2, Plus, Trash2 } from "lucide-react";
+import { Activity, ArrowRight, FileCheck2, Plus, Target, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
@@ -18,13 +18,29 @@ export interface ExamListItem {
   createdAt: string;
 }
 
+export interface CatSessionListItem {
+  id: string;
+  subjectId: string;
+  subjectTitle: string;
+  title: string;
+  status: "in_progress" | "completed" | "abandoned";
+  theta: number;
+  standardError: number;
+  abilityScore: number;
+  questionsAnswered: number;
+  maxQuestions: number;
+  createdAt: string;
+}
+
 export function ExamsClient({
   subjects,
   initialExams,
+  initialCatSessions = [],
   preselectedSubjectId,
 }: {
   subjects: Array<{ id: string; title: string }>;
   initialExams: ExamListItem[];
+  initialCatSessions?: CatSessionListItem[];
   preselectedSubjectId?: string;
 }) {
   const locale = useLocale();
@@ -32,6 +48,8 @@ export function ExamsClient({
   const router = useRouter();
 
   const [examList, setExamList] = useState<ExamListItem[]>(initialExams);
+  const [catList, setCatList] = useState<CatSessionListItem[]>(initialCatSessions);
+  const [activeTab, setActiveTab] = useState<"blueprint" | "cat">("blueprint");
   const [subjectId, setSubjectId] = useState(
     preselectedSubjectId || subjects[0]?.id || "",
   );
@@ -44,6 +62,47 @@ export function ExamsClient({
   const [shortAnswer, setShortAnswer] = useState(2);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // CAT Diagnostic state
+  const [catMinQ, setCatMinQ] = useState(5);
+  const [catMaxQ, setCatMaxQ] = useState(12);
+  const [catSeThreshold, setCatSeThreshold] = useState(0.38);
+  const [startingCat, setStartingCat] = useState(false);
+  const [catError, setCatError] = useState<string | null>(null);
+
+  async function handleStartCat(e: React.FormEvent) {
+    e.preventDefault();
+    if (!subjectId) return;
+    setCatError(null);
+    setStartingCat(true);
+    try {
+      const res = await fetch("/api/cat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectId,
+          minQuestions: catMinQ,
+          maxQuestions: Math.max(catMinQ, catMaxQ),
+          seThreshold: catSeThreshold,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data.error ?? "Failed to start CAT diagnostic");
+        return;
+      }
+      router.push(`/exams/cat/${data.session.id}`);
+    } finally {
+      setStartingCat(false);
+    }
+  }
+
+  async function handleDeleteCat(id: string) {
+    const res = await fetch(`/api/cat/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setCatList((prev) => prev.filter((x) => x.id !== id));
+    }
+  }
 
   async function handleGenerateExam(e: React.FormEvent) {
     e.preventDefault();
@@ -87,17 +146,215 @@ export function ExamsClient({
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <div className="type-mono-eyebrow mb-1">BLUEPRINT EXAMS & RUBRIC GRADING</div>
-        <h1 className="type-heading-lg m-0">{isZh ? "模拟考试中心" : "Exam Center"}</h1>
-        <p className="mt-1.5 text-[14px] text-[var(--color-body)]">
-          {isZh
-            ? "按科目全量或薄弱知识点蓝图组卷，交卷后自动执行客观即判与 Rubric AI 阅卷，并将错题回流至 FSRS。"
-            : "Assemble blueprint mock exams, grade objective & subjective answers against rubrics, and sync mistakes straight back to FSRS."}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="type-mono-eyebrow mb-1">BLUEPRINT EXAMS &amp; ADAPTIVE CAT DIAGNOSTICS</div>
+          <h1 className="type-heading-lg m-0">{isZh ? "考试与自适应诊断中心" : "Exams & Adaptive Diagnostics"}</h1>
+          <p className="mt-1.5 text-[14px] text-[var(--color-body)]">
+            {isZh
+              ? "支持全科/薄弱项蓝图限时模考，以及基于 2PL IRT 算法的 CAT 自适应摸底诊断，考后自动校准知识树并回流 FSRS。"
+              : "Run blueprint mock exams or IRT-powered Computerized Adaptive Testing (CAT) diagnostics that calibrate your Knowledge Tree and sync gaps to FSRS."}
+          </p>
+        </div>
+
+        <div className="segmented-control">
+          <button
+            type="button"
+            className="segmented-item"
+            data-state={activeTab === "blueprint" ? "active" : "inactive"}
+            onClick={() => setActiveTab("blueprint")}
+          >
+            {isZh ? "蓝图限时模考" : "Blueprint Mock Exam"}
+          </button>
+          <button
+            type="button"
+            className="segmented-item"
+            data-state={activeTab === "cat" ? "active" : "inactive"}
+            onClick={() => setActiveTab("cat")}
+          >
+            <Activity size={13} className="mr-1 inline" />
+            {isZh ? "CAT 自适应摸底" : "Adaptive CAT"}
+          </button>
+        </div>
       </div>
 
-      {/* Exam Blueprint Builder */}
+      {activeTab === "cat" ? (
+        <>
+          <form onSubmit={handleStartCat} className="feature-card flex flex-col gap-4">
+            <div className="type-mono-eyebrow">
+              {isZh ? "IRT 自适应摸底测验（CAT）" : "COMPUTERIZED ADAPTIVE TESTING (2PL IRT)"}
+            </div>
+            <p className="m-0 text-[13px] text-[var(--color-body)]">
+              {isZh
+                ? "系统根据你的每一步作答实时估计能力值 θ 与标准误 SE，动态调整下一题难度并覆盖不同知识节点；收敛后自动给出各概念掌握度基线。"
+                : "Dynamically adjusts item difficulty (b) after every response using Bayesian EAP ability estimation (θ, SE) to rapidly pinpoint strengths and gaps."}
+            </p>
+            {subjects.length === 0 ? (
+              <p className="m-0 text-[13px] text-[var(--color-mute)]">
+                {isZh
+                  ? "请先创建科目并生成知识概念树后再开始 CAT 摸底。"
+                  : "Create a subject with concept nodes before starting a CAT diagnostic."}
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+                  <div className="md:col-span-2">
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                      {isZh ? "目标科目" : "Target Subject"}
+                    </label>
+                    <select
+                      value={subjectId}
+                      onChange={(e) => setSubjectId(e.target.value)}
+                      className="select"
+                    >
+                      {subjects.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                      {isZh ? "最少 / 最多题数" : "Min / Max Items"}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={3}
+                        max={15}
+                        value={catMinQ}
+                        onChange={(e) => setCatMinQ(Number(e.target.value) || 5)}
+                        className="input tabular-nums"
+                      />
+                      <span className="text-[var(--color-mute)]">/</span>
+                      <input
+                        type="number"
+                        min={5}
+                        max={25}
+                        value={catMaxQ}
+                        onChange={(e) => setCatMaxQ(Number(e.target.value) || 12)}
+                        className="input tabular-nums"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+                      {isZh ? "收敛阈值 (SE)" : "Stop SE Threshold"}
+                    </label>
+                    <select
+                      value={catSeThreshold}
+                      onChange={(e) => setCatSeThreshold(Number(e.target.value))}
+                      className="select font-mono"
+                    >
+                      <option value={0.45}>0.45 ({isZh ? "快速摸底" : "Fast"})</option>
+                      <option value={0.38}>0.38 ({isZh ? "均衡推荐" : "Balanced"})</option>
+                      <option value={0.3}>0.30 ({isZh ? "高精度" : "High Precision"})</option>
+                    </select>
+                  </div>
+                </div>
+
+                {catError && (
+                  <div className="rounded-[6px] bg-[var(--color-error-soft)] px-3 py-2 text-[13px] text-[var(--color-error-deep)]">
+                    {catError}
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <button type="submit" disabled={startingCat} className="btn btn-primary btn-sm">
+                    <Target size={14} />
+                    <span>
+                      {startingCat
+                        ? isZh
+                          ? "正在生成首道自适应题..."
+                          : "Starting Adaptive Diagnostic..."
+                        : isZh
+                          ? "开始 CAT 自适应摸底"
+                          : "Start CAT Diagnostic"}
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+          </form>
+
+          <section className="feature-card flex flex-col gap-3">
+            <div className="type-mono-eyebrow">{isZh ? "CAT 诊断记录" : "CAT DIAGNOSTIC HISTORY"}</div>
+            {catList.length === 0 ? (
+              <p className="m-0 text-[13px] text-[var(--color-mute)]">
+                {isZh ? "尚未进行过 CAT 自适应摸底。" : "No CAT diagnostic sessions yet."}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {catList.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--color-hairline)] p-3.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Activity size={15} className="text-[var(--color-link)]" />
+                        <span className="font-medium text-[var(--color-ink)]">{s.title}</span>
+                        <span
+                          className="badge-mastery"
+                          data-status={
+                            s.status === "completed"
+                              ? s.abilityScore >= 70
+                                ? "mastered"
+                                : s.abilityScore < 45
+                                  ? "at_risk"
+                                  : "practicing"
+                              : "learning"
+                          }
+                        >
+                          {s.status}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-[12px] text-[var(--color-mute)]">
+                        <span>{s.subjectTitle}</span>
+                        <span className="tabular-nums text-[var(--color-ink)]">
+                          {s.abilityScore}% (θ={s.theta >= 0 ? "+" : ""}
+                          {s.theta.toFixed(2)}, SE={s.standardError.toFixed(2)})
+                        </span>
+                        <span className="tabular-nums">
+                          {s.questionsAnswered}/{s.maxQuestions} {isZh ? "题" : "items"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/exams/cat/${s.id}`}
+                        className="btn btn-secondary btn-sm no-underline"
+                      >
+                        <span>
+                          {s.status === "completed"
+                            ? isZh
+                              ? "诊断报告"
+                              : "Report"
+                            : isZh
+                              ? "继续摸底"
+                              : "Resume"}
+                        </span>
+                        <ArrowRight size={13} />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteCat(s.id)}
+                        className="btn btn-danger btn-sm !px-2"
+                        aria-label="Delete CAT session"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <>
+          {/* Exam Blueprint Builder */}
       <form onSubmit={handleGenerateExam} className="feature-card flex flex-col gap-4">
         <div className="type-mono-eyebrow">
           {isZh ? "AI 蓝图组卷" : "NEW EXAM BLUEPRINT"}
@@ -323,6 +580,8 @@ export function ExamsClient({
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

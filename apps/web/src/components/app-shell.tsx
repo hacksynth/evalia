@@ -4,6 +4,9 @@ import {
   BarChart3,
   BookOpen,
   CalendarClock,
+  CloudOff,
+  Compass,
+  Download,
   FileCheck2,
   Languages,
   LayoutDashboard,
@@ -11,6 +14,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
   Settings,
   Sun,
 } from "lucide-react";
@@ -18,6 +22,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { usePwa } from "@/components/pwa-provider";
 import { useTheme } from "@/components/theme-provider";
 import { authClient } from "@/lib/auth-client";
 import type { EvaliaSessionUser } from "@/server/auth";
@@ -33,6 +38,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const { isOnline, canInstall, pendingSyncCount, syncing, promptInstall, triggerSync } = usePwa();
   const [collapsed, setCollapsed] = useState(false);
 
   const navItems = [
@@ -40,9 +46,12 @@ export function AppShell({ user, children }: AppShellProps) {
     { href: "/subjects", label: t("nav.subjects"), icon: BookOpen },
     { href: "/practice", label: t("nav.practice"), icon: CalendarClock },
     { href: "/exams", label: t("nav.exams"), icon: FileCheck2 },
+    { href: "/templates", label: t("nav.templates"), icon: Compass },
     { href: "/analytics", label: t("nav.analytics"), icon: BarChart3 },
     { href: "/settings", label: t("nav.settings"), icon: Settings },
   ];
+
+  const mobileNavItems = navItems.slice(0, 5);
 
   async function handleLocaleToggle() {
     const nextLocale = locale === "zh-CN" ? "en" : "zh-CN";
@@ -149,6 +158,37 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            {!isOnline && (
+              <span className="badge-mastery" data-status="learning">
+                <CloudOff size={12} />
+                <span>{locale === "zh-CN" ? "离线" : "Offline"}</span>
+              </span>
+            )}
+            {pendingSyncCount > 0 && (
+              <button
+                type="button"
+                disabled={!isOnline || syncing}
+                onClick={() => void triggerSync()}
+                className="btn btn-secondary btn-sm"
+                title={locale === "zh-CN" ? "同步离线刷卡记录" : "Sync offline reviews"}
+              >
+                <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
+                <span className="tabular-nums">
+                  {pendingSyncCount} {locale === "zh-CN" ? "待同步" : "pending"}
+                </span>
+              </button>
+            )}
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="btn btn-secondary btn-sm"
+                title={t("nav.installApp")}
+              >
+                <Download size={13} />
+                <span className="hidden sm:inline">{t("nav.installApp")}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleLocaleToggle}
@@ -172,6 +212,26 @@ export function AppShell({ user, children }: AppShellProps) {
         </header>
 
         <main className="shell-app-main">{children}</main>
+
+        {/* Mobile PWA Bottom Navigation Bar (<= 767px) */}
+        <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+          {mobileNavItems.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="mobile-bottom-nav-item"
+                data-active={active ? "true" : "false"}
+              >
+                <Icon size={17} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

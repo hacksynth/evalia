@@ -3,7 +3,7 @@
 > **Evalia** — Open-source AI-native platform for learning, spaced practice, and exams.  
 > 开源的 AI 原生「学、练、考」一体化平台。
 
-- **Status**: v0.2 Implemented (Phase 1 + v0.1 Closed Loop + v0.2 Self-Hosting, Advanced Parsers, Interop & Analytics Complete)
+- **Status**: v0.3 Implemented (Phase 1 + v0.1 Closed Loop + v0.2 Self-Hosting & Interop + v0.3 CAT Diagnostics, Sharing & Templates, Mobile PWA Offline Sync, and Enterprise/Campus OIDC SSO Complete)
 - **License**: Apache-2.0
 - **Repository**: `git@github.com:hacksynth/evalia.git`
 
@@ -573,8 +573,8 @@ export interface DocumentParser {
 - [x] 数据互通：Anki `.apkg` / Markdown / JSON 题库导入导出、整科数据完整备份与迁移恢复（`/api/subjects/[id]/{export,import}`, `/api/subjects/restore`）。
 - [x] 学习统计面板：基于 FSRS 的 30 天遗忘曲线预测、12 周复习活跃度热力图 + 未来 14 天负载预测、历史模考得分趋势与概念掌握度分布（`/analytics`, `/api/analytics`）。
 
-### v0.3+：生态扩展
-- [ ] 自适应诊断测验（CAT）摸底模式。
-- [ ] 科目/题包只读分享与社区模板导入。
-- [ ] 移动端 PWA 优化与离线刷卡同步。
-- [ ] 企业/校园 OIDC SSO 接入。
+### v0.3：生态扩展（已完成 ✅）
+- [x] 自适应诊断测验（CAT）摸底模式：基于 2PL IRT 贝叶斯 EAP 能力估计（$\theta$ 与 $SE$）和最大 Fisher 信息量选题，支持实时 $\theta \pm SE$ 收敛曲线、概念基线校准及错题自动同步 FSRS（`packages/core/src/cat.ts`, `/api/cat/*`, `/exams/cat/[sessionId]`）。
+- [x] 科目/题包只读分享与社区模板导入：脱敏快照只读分享页 `/share/[slug]`（免登预览 + 一键克隆）、内置精选课程模板库、支持远程 URL（SSRF 校验）与 `.json` 模板导入及分享管理中心 `/templates`（`packages/core/src/templates.ts`, `/api/shares/*`, `/api/templates/*`）。
+- [x] 移动端 PWA 优化与离线刷卡同步：Web App Manifest、Service Worker（`/sw.js`）、离线回退页 `/offline`、IndexedDB 离线卡片缓存与幂等批量同步 `/api/practice/sync`（`client_review_id` 去重 + 按时间戳确定性重放 FSRS）、移动端底部导航栏与触屏手势刷卡。
+- [x] 企业/校园 OIDC SSO 接入：基于 Better Auth `genericOAuth` 插件动态支持环境变量（`EVALIA_OIDC_*`）与管理员后台热配置（`sso_providers`，支持 Keycloak / Microsoft Entra ID / Okta / Auth0 / Authentik / Casdoor / 通用 OIDC 发现文档）、PKCE (S256)、邮箱域名白名单及一键发现文档连通测试。

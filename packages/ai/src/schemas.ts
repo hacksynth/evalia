@@ -87,3 +87,15 @@ export const diagnosticSynthesisSchema = z.object({
   weaknesses: z.array(z.string()),
   recommendedOrder: z.array(z.string()),
 });
+
+export const catQuestionOutputSchema = z.object({
+  questionType: z.enum(["single_choice", "multiple_choice", "fill_blank", "short_answer"]),
+  difficultyB: z.number().min(-2.5).max(2.5),
+  question: z.string().min(1),
+  options: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+  correctOptionIds: z.array(z.string()).optional(),
+  answer: z.string().optional(),
+  acceptedAnswers: z.array(z.string()).optional(),
+  explanation: z.string().min(1),
+  rubric: z.array(rubricCriterionSchema).optional(),
+});

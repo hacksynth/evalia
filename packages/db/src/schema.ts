@@ -102,6 +102,18 @@ export const jobStatusEnum = pgEnum("job_status", [
   "cancelled",
 ]);
 
+export const catStatusEnum = pgEnum("cat_status", ["in_progress", "completed", "abandoned"]);
+export const shareTypeEnum = pgEnum("share_type", ["subject", "deck"]);
+export const ssoPresetEnum = pgEnum("sso_preset", [
+  "oidc_generic",
+  "keycloak",
+  "microsoft_entra",
+  "okta",
+  "auth0",
+  "authentik",
+  "casdoor",
+]);
+
 // =============================================================================
 // JSONB Domain Payload Types
 // =============================================================================
@@ -163,6 +175,41 @@ export interface DiagnosticReport {
     percentage: number;
     masteryBefore: number;
     masteryAfter: number;
+  }>;
+}
+
+export interface CatThetaStep {
+  step: number;
+  conceptNodeId: string;
+  conceptTitle: string;
+  difficultyB: number;
+  scoreRatio: number;
+  isCorrect: boolean;
+  theta: number;
+  standardError: number;
+  abilityScore: number;
+}
+
+export interface CatSummaryReport {
+  stopReason: string;
+  overallTheta: number;
+  overallStandardError: number;
+  abilityScore: number;
+  questionsAnswered: number;
+  accuracyRate: number;
+  strengths: string[];
+  weaknesses: string[];
+  recommendedOrder: string[];
+  syncedPracticeCount: number;
+  conceptBreakdown: Array<{
+    conceptNodeId: string;
+    title: string;
+    questionsAnswered: number;
+    correctCount: number;
+    averageScoreRatio: number;
+    estimatedTheta: number;
+    estimatedMastery: number;
+    recommendedStatus: "unstarted" | "learning" | "practicing" | "mastered" | "at_risk";
   }>;
 }
 
@@ -491,10 +538,14 @@ export const practiceReviews = pgTable(
     aiFeedback: jsonb("ai_feedback"),
     rating: integer("rating").notNull(), // 1=Again, 2=Hard, 3=Good, 4=Easy
     durationMs: integer("duration_ms"),
+    clientReviewId: text("client_review_id"),
     fsrsBefore: jsonb("fsrs_before"),
     fsrsAfter: jsonb("fsrs_after"),
   },
-  (table) => [index("practice_reviews_item_idx").on(table.practiceItemId, table.reviewedAt)],
+  (table) => [
+    index("practice_reviews_item_idx").on(table.practiceItemId, table.reviewedAt),
+    uniqueIndex("practice_reviews_user_client_uidx").on(table.userId, table.clientReviewId),
+  ],
 );
 
 // =============================================================================
@@ -589,4 +640,137 @@ export const backgroundJobs = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("background_jobs_queue_idx").on(table.status, table.runAfter)],
+);
+
+// =============================================================================
+// 8. Computerized Adaptive Testing (CAT) Diagnostic Mode (v0.3)
+// =============================================================================
+
+export const catSessions = pgTable(
+  "cat_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    status: catStatusEnum("status").notNull().default("in_progress"),
+    minQuestions: integer("min_questions").notNull().default(6),
+    maxQuestions: integer("max_questions").notNull().default(12),
+    seThreshold: real("se_threshold").notNull().default(0.38),
+    theta: real("theta").notNull().default(0),
+    standardError: real("standard_error").notNull().default(1),
+    abilityScore: real("ability_score").notNull().default(50),
+    thetaHistory: jsonb("theta_history").$type<CatThetaStep[]>().notNull().default([]),
+    summaryReport: jsonb("summary_report").$type<CatSummaryReport>(),
+    feedbackSyncedAt: timestamp("feedback_synced_at", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("cat_sessions_user_idx").on(table.userId, table.createdAt),
+    index("cat_sessions_subject_idx").on(table.subjectId),
+  ],
+);
+
+export const catResponses = pgTable(
+  "cat_responses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => catSessions.id, { onDelete: "cascade" }),
+    conceptNodeId: uuid("concept_node_id")
+      .notNull()
+      .references(() => conceptNodes.id, { onDelete: "cascade" }),
+    sourcePracticeItemId: uuid("source_practice_item_id").references(() => practiceItems.id, {
+      onDelete: "set null",
+    }),
+    orderIndex: integer("order_index").notNull(),
+    questionType: practiceItemTypeEnum("question_type").notNull(),
+    difficultyB: real("difficulty_b").notNull().default(0),
+    discriminationA: real("discrimination_a").notNull().default(1.2),
+    promptData: jsonb("prompt_data").$type<PracticePromptData>().notNull(),
+    rubric: jsonb("rubric").$type<RubricCriterion[]>(),
+    userAnswer: jsonb("user_answer"),
+    isCorrect: boolean("is_correct"),
+    scoreRatio: real("score_ratio"),
+    aiFeedback: jsonb("ai_feedback"),
+    thetaBefore: real("theta_before"),
+    thetaAfter: real("theta_after"),
+    seAfter: real("se_after"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("cat_responses_session_order_idx").on(table.sessionId, table.orderIndex),
+    index("cat_responses_concept_idx").on(table.conceptNodeId),
+  ],
+);
+
+// =============================================================================
+// 9. Read-Only Subject/Deck Sharing & Community Templates (v0.3)
+// =============================================================================
+
+export const sharedPackages = pgTable(
+  "shared_packages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    subjectId: uuid("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    shareType: shareTypeEnum("share_type").notNull().default("subject"),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    category: text("category").notNull().default("General"),
+    tags: jsonb("tags").$type<string[]>().notNull().default([]),
+    language: localeEnum("language").notNull().default("zh-CN"),
+    authorName: text("author_name").notNull().default("Evalia Learner"),
+    includeLessons: boolean("include_lessons").notNull().default(true),
+    includePractice: boolean("include_practice").notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
+    isActive: boolean("is_active").notNull().default(true),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+    viewCount: integer("view_count").notNull().default(0),
+    cloneCount: integer("clone_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("shared_packages_owner_idx").on(table.ownerUserId),
+    index("shared_packages_public_idx").on(table.isPublic, table.isActive, table.createdAt),
+  ],
+);
+
+// =============================================================================
+// 10. Enterprise / Campus OIDC SSO Providers (v0.3)
+// =============================================================================
+
+export const ssoProviders = pgTable(
+  "sso_providers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    providerId: text("provider_id").notNull().unique(),
+    name: text("name").notNull(),
+    preset: ssoPresetEnum("preset").notNull().default("oidc_generic"),
+    issuerUrl: text("issuer_url").notNull(),
+    discoveryUrl: text("discovery_url").notNull(),
+    clientId: text("client_id").notNull(),
+    clientSecretEncrypted: text("client_secret_encrypted"),
+    scopes: text("scopes").notNull().default("openid profile email"),
+    allowedDomains: jsonb("allowed_domains").$type<string[]>().notNull().default([]),
+    pkce: boolean("pkce").notNull().default(true),
+    autoProvision: boolean("auto_provision").notNull().default(true),
+    isEnabled: boolean("is_enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("sso_providers_enabled_idx").on(table.isEnabled)],
 );

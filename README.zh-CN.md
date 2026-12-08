@@ -15,8 +15,10 @@
 - **双入口知识建模与高级解析**：支持上传 `PDF` / 图片 / `Markdown` / `TXT` / `网页 URL`，内置文本解析外还支持 **多模态视觉 LLM**（扫描 PDF / 复杂 LaTeX 公式）与外部 **Docling / MinerU** HTTP 插件；也支持直接输入学习或备考目标由 AI 生成知识大纲。
 - **学（Learn）**：节点级结构化精讲（支持 Markdown / KaTeX 公式 / 代码高亮 / Mermaid）+ 上下文 AI 导师（划词追问、费曼复述检验、薄弱点一键转为练习卡）。
 - **练（Spaced Practice）**：基于 `ts-fsrs` 的间隔重复调度，覆盖闪卡、单/多选、填空与简答，支持 **AI 同知识点动态变式重出**防机械背诵，以及简答题 Rubric 要点批改。
-- **考（Exams）**：AI 蓝图组卷、限时无干扰模考、客观即判 + 主观题 Rubric 结构化 AI 阅卷、分知识点诊断报告，并自动将错题/薄弱点回流至 FSRS 复习队列。
-- **极简自托管与灵活扩展**：默认仅需 `Docker Compose` 2 个容器（`evalia` + `pgvector/pgvector:pg17`），可选启用 GitHub / Google OAuth 登录及 S3 / Cloudflare R2 / MinIO 对象存储。
+- **考（Exams）与 CAT 自适应摸底**：支持 AI 蓝图限时模考与 Rubric 结构化 AI 阅卷，以及基于 **2PL IRT 的 CAT 自适应诊断测验**（实时 $\theta \pm SE$ 收敛曲线、概念掌握度基线校准与错题自动回流 FSRS）。
+- **只读分享与社区模板库**：一键生成脱敏只读科目/题包分享链接（`/share/<slug>`，免登预览与克隆），内置精选课程模板并支持通过 `.json` 或远程 URL 导入社区学习包（`/templates`）。
+- **移动端 PWA 与离线刷卡同步**：支持安装为 PWA 应用、移动端底部导航与手势刷卡、IndexedDB 本地离线卡片缓存，断网刷卡恢复联网后自动幂等同步 FSRS 状态。
+- **极简自托管与企业/校园 OIDC SSO**：默认仅需 `Docker Compose` 2 个容器（`evalia` + `pgvector/pgvector:pg17`），可选 GitHub/Google OAuth、**企业/校园 OIDC SSO**（Keycloak / Entra ID / Okta / Auth0 / Authentik / Casdoor / 通用 OIDC，支持 PKCE 与域名白名单）及本地/S3/R2/MinIO 存储。
 - **数据互通与学习统计**：支持 Anki `.apkg` / Markdown / JSON 题库导入导出、整科数据备份与迁移恢复，并提供 30 天遗忘曲线预测、复习负载热力图与历史模考趋势面板。
 - **BYOK 多厂商分角色路由**：原生支持 OpenAI、Anthropic、Google Gemini、OpenAI 兼容网关（DeepSeek / OpenRouter）及本地 Ollama，可为 `reasoning` / `fast` / `embedding` 分别指定模型。
 

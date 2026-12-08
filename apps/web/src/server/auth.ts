@@ -1,9 +1,12 @@
+import { isEmailDomainAllowed } from "@evalia/core";
 import { accounts, db, sessions, systemSettings, users, verifications } from "@evalia/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { genericOAuth, type GenericOAuthConfig } from "better-auth/plugins";
 import { count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
+import { listRuntimeOidcProviders, type RuntimeOidcProviderConfig } from "@/server/oidc";
 
 export type EvaliaAuthMode = "standard" | "local_single_user";
 export type OAuthProviderId = "github" | "google";
@@ -71,70 +74,151 @@ export async function isSignupAllowed(): Promise<boolean> {
   return process.env.ALLOW_SIGNUP !== "false";
 }
 
-export const auth = betterAuth({
-  secret:
-    process.env.BETTER_AUTH_SECRET ?? "evalia-dev-secret-change-in-production-32chars",
-  baseURL: process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-  database: drizzleAdapter(db, {
-    provider: "pg",
-    schema: {
-      user: users,
-      session: sessions,
-      account: accounts,
-      verification: verifications,
+function toGenericOAuthConfigs(oidcList: RuntimeOidcProviderConfig[]): GenericOAuthConfig[] {
+  return oidcList.map((cfg) => ({
+    providerId: cfg.providerId,
+    name: cfg.name,
+    discoveryUrl: cfg.discoveryUrl,
+    clientId: cfg.clientId,
+    clientSecret: cfg.clientSecret || undefined,
+    scopes: cfg.scopes,
+    pkce: cfg.pkce,
+    disableSignUp: !cfg.autoProvision,
+    mapProfileToUser: (profile) => {
+      const email =
+        typeof profile.email === "string"
+          ? profile.email
+          : typeof profile.preferred_username === "string" && profile.preferred_username.includes("@")
+            ? profile.preferred_username
+            : "";
+
+      if (cfg.allowedDomains.length > 0 && (!email || !isEmailDomainAllowed(email, cfg.allowedDomains))) {
+        throw new Error(
+          `SSO login denied: email domain is not in the allowed list (${cfg.allowedDomains.join(", ")}).`,
+        );
+      }
+
+      const displayName =
+        (typeof profile.name === "string" && profile.name.trim()) ||
+        (typeof profile.preferred_username === "string" && profile.preferred_username.trim()) ||
+        email.split("@")[0] ||
+        "SSO Learner";
+
+      return {
+        email: email || undefined,
+        name: displayName,
+        image: typeof profile.picture === "string" ? profile.picture : undefined,
+        emailVerified: Boolean(profile.email_verified ?? true),
+      };
     },
-  }),
-  emailAndPassword: {
-    enabled: true,
-    minPasswordLength: 8,
-  },
-  socialProviders: buildSocialProviders(),
-  user: {
-    additionalFields: {
-      role: {
-        type: "string",
-        defaultValue: "user",
-        input: false,
+  }));
+}
+
+function createAuthInstance(oidcList: RuntimeOidcProviderConfig[]) {
+  const genericConfigs = toGenericOAuthConfigs(oidcList);
+  const plugins =
+    genericConfigs.length > 0
+      ? [genericOAuth({ config: genericConfigs }), nextCookies()]
+      : [nextCookies()];
+
+  return betterAuth({
+    secret:
+      process.env.BETTER_AUTH_SECRET ?? "evalia-dev-secret-change-in-production-32chars",
+    baseURL:
+      process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
       },
-      locale: {
-        type: "string",
-        defaultValue: "zh-CN",
-      },
+    }),
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
     },
-  },
-  databaseHooks: {
+    socialProviders: buildSocialProviders(),
     user: {
-      create: {
-        before: async (user) => {
-          const [existingCount] = await db.select({ value: count() }).from(users);
-          const totalUsers = Number(existingCount?.value ?? 0);
-
-          if (totalUsers === 0) {
-            return {
-              data: {
-                ...user,
-                role: "admin",
-              },
-            };
-          }
-
-          const allowed = await isSignupAllowed();
-          if (!allowed) {
-            throw new Error("Public registration is disabled by the administrator.");
-          }
-
-          return {
-            data: {
-              ...user,
-              role: "user",
-            },
-          };
+      additionalFields: {
+        role: {
+          type: "string",
+          defaultValue: "user",
+          input: false,
+        },
+        locale: {
+          type: "string",
+          defaultValue: "zh-CN",
         },
       },
     },
-  },
-  plugins: [nextCookies()],
-});
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const [existingCount] = await db.select({ value: count() }).from(users);
+            const totalUsers = Number(existingCount?.value ?? 0);
+
+            if (totalUsers === 0) {
+              return {
+                data: {
+                  ...user,
+                  role: "admin",
+                },
+              };
+            }
+
+            const allowed = await isSignupAllowed();
+            if (!allowed) {
+              throw new Error("Public registration is disabled by the administrator.");
+            }
+
+            return {
+              data: {
+                ...user,
+                role: "user",
+              },
+            };
+          },
+        },
+      },
+    },
+    plugins,
+  });
+}
+
+type BetterAuthInstance = ReturnType<typeof createAuthInstance>;
+
+let cachedAuthInstance: BetterAuthInstance | null = null;
+let cachedAuthTimestamp = 0;
+const AUTH_CACHE_TTL_MS = 30_000;
+
+/**
+ * Invalidates the cached Better Auth instance after admin edits OIDC SSO providers.
+ */
+export function invalidateAuthInstance(): void {
+  cachedAuthInstance = null;
+  cachedAuthTimestamp = 0;
+}
+
+/**
+ * Returns a Better Auth instance dynamically wired with active Enterprise/Campus OIDC SSO providers.
+ */
+export async function getAuth(): Promise<BetterAuthInstance> {
+  const now = Date.now();
+  if (cachedAuthInstance && now - cachedAuthTimestamp < AUTH_CACHE_TTL_MS) {
+    return cachedAuthInstance;
+  }
+
+  const oidcList = await listRuntimeOidcProviders();
+  cachedAuthInstance = createAuthInstance(oidcList);
+  cachedAuthTimestamp = now;
+  return cachedAuthInstance;
+}
+
+/** Backwards-compatible default export for static callers */
+export const auth = createAuthInstance([]);
 
 const LOCAL_USER_ID = "local-single-user";
 
@@ -199,7 +283,8 @@ export async function getCurrentUser(): Promise<EvaliaSessionUser | null> {
   }
 
   try {
-    const session = await auth.api.getSession({
+    const authInstance = await getAuth();
+    const session = await authInstance.api.getSession({
       headers: await headers(),
     });
     if (!session?.user) return null;

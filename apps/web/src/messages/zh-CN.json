@@ -18,8 +18,10 @@
     "subjects": "科目空间",
     "practice": "间隔练习",
     "exams": "模拟考试",
+    "templates": "社区模板",
     "analytics": "学习统计",
     "settings": "系统设置",
+    "installApp": "安装应用",
     "collapseSidebar": "折叠/展开侧栏",
     "switchTheme": "切换浅/深色主题",
     "switchLocale": "切换语言"
@@ -38,7 +40,7 @@
     "subjectsEmptyDesc": "支持上传 PDF / Markdown / TXT / 网页 URL，或输入学习目标自动构建带原文溯源的知识概念树。",
     "atRiskTitle": "遗忘与薄弱预警节点",
     "masteryOverviewTitle": "掌握度语义色标",
-    "phase1Ready": "v0.2 已就绪：支持 GitHub/Google OAuth、S3/R2/MinIO 存储、视觉 LLM 与 Docling/MinerU 解析、Anki/Markdown/JSON 数据互通及学习统计面板。",
+    "phase1Ready": "v0.3 已就绪：支持 CAT 自适应摸底诊断、科目/题包只读分享与社区模板导入、移动端 PWA 离线刷卡同步及企业/校园 OIDC SSO 登录。",
     "status": {
       "unstarted": "未开始",
       "learning": "学习中",
@@ -62,6 +64,7 @@
     "signupDisabled": "管理员已关闭公开注册。",
     "continueWithGitHub": "使用 GitHub 登录",
     "continueWithGoogle": "使用 Google 登录",
+    "continueWithSso": "统一身份 SSO 登录",
     "orEmail": "或使用邮箱密码"
   },
   "settings": {
@@ -104,6 +107,17 @@
     "saveParsers": "保存解析配置",
     "storageTitle": "对象存储与 OAuth 状态",
     "storageDesc": "当前启用的文件存储后端（本地文件系统或 S3 / Cloudflare R2 / MinIO）及已配置的 OAuth 登录。",
-    "testStorage": "检测存储连通"
+    "testStorage": "检测存储连通",
+    "ssoTitle": "企业 / 校园 OIDC SSO 接入",
+    "ssoDesc": "支持接入 Keycloak、Microsoft Entra ID、Okta、Auth0、Authentik、Casdoor 或任意标准 OpenID Connect 身份提供商，支持 PKCE 与邮箱域名白名单。",
+    "noSsoProviders": "暂未配置 OIDC SSO 提供商。可在下方添加，或通过 EVALIA_OIDC_* 环境变量配置。",
+    "ssoDisplayName": "显示名称",
+    "ssoProviderSlug": "Provider Slug（用于拼接 Callback URL）",
+    "ssoPreset": "身份提供商预设",
+    "ssoIssuerUrl": "Issuer 或 Discovery URL",
+    "ssoAllowedDomains": "允许的邮箱域名（可选，逗号分隔）",
+    "ssoAutoProvision": "首次 SSO 登录时自动创建账号",
+    "ssoTestDiscovery": "测试 OIDC 发现文档",
+    "ssoAddProvider": "添加 OIDC SSO"
   }
 }

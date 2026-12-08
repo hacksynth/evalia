@@ -1,8 +1,8 @@
-import { db, exams, subjects } from "@evalia/db";
+import { catSessions, db, exams, subjects } from "@evalia/db";
 import { desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
-import { type ExamListItem, ExamsClient } from "@/components/exams-client";
+import { type CatSessionListItem, type ExamListItem, ExamsClient } from "@/components/exams-client";
 import { getCurrentUser } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,7 @@ export default async function ExamsPage({
 
   let subjectRows: Array<{ id: string; title: string }> = [];
   let examList: ExamListItem[] = [];
+  let catList: CatSessionListItem[] = [];
 
   try {
     subjectRows = await db
@@ -44,9 +45,31 @@ export default async function ExamsPage({
       percentageScore: exam.percentageScore,
       createdAt: exam.createdAt.toISOString(),
     }));
+
+    const catRows = await db
+      .select({ session: catSessions, subjectTitle: subjects.title })
+      .from(catSessions)
+      .innerJoin(subjects, eq(catSessions.subjectId, subjects.id))
+      .where(eq(catSessions.userId, user.id))
+      .orderBy(desc(catSessions.createdAt));
+
+    catList = catRows.map(({ session, subjectTitle }) => ({
+      id: session.id,
+      subjectId: session.subjectId,
+      subjectTitle,
+      title: session.title,
+      status: session.status,
+      theta: session.theta,
+      standardError: session.standardError,
+      abilityScore: session.abilityScore,
+      questionsAnswered: session.thetaHistory?.length ?? 0,
+      maxQuestions: session.maxQuestions,
+      createdAt: session.createdAt.toISOString(),
+    }));
   } catch {
     subjectRows = [];
     examList = [];
+    catList = [];
   }
 
   return (
@@ -54,6 +77,7 @@ export default async function ExamsPage({
       <ExamsClient
         subjects={subjectRows}
         initialExams={examList}
+        initialCatSessions={catList}
         preselectedSubjectId={subjectId}
       />
     </AppShell>
