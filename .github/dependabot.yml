@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 8
+    ignore:
+      # TypeScript 7 (native compiler) ships no classic JS API yet, which Next.js 15 needs for
+      # type-checking during `next build`. Revisit once Next.js supports it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types:

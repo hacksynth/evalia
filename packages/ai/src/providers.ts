@@ -20,7 +20,9 @@ export function createChatModel(config: ResolvedRoleModel): LanguageModel {
         apiKey: config.apiKey ?? undefined,
         baseURL: config.baseUrl ?? undefined,
       });
-      return openai(config.modelId);
+      // Keep the Chat Completions API (the SDK default is now the Responses API),
+      // so OpenAI-compatible proxies configured via baseUrl keep working.
+      return openai.chat(config.modelId);
     }
     case "anthropic": {
       const anthropic = createAnthropic({
@@ -58,7 +60,7 @@ export function createChatModel(config: ResolvedRoleModel): LanguageModel {
   }
 }
 
-export function createEmbeddingModel(config: ResolvedRoleModel): EmbeddingModel<string> {
+export function createEmbeddingModel(config: ResolvedRoleModel): EmbeddingModel {
   switch (config.providerType) {
     case "openai": {
       const openai = createOpenAI({
@@ -154,7 +156,7 @@ export async function testProviderConnection(
     const { text } = await generateText({
       model,
       prompt: "Reply with exactly: OK",
-      maxTokens: 16,
+      maxOutputTokens: 16,
     });
     return {
       ok: true,

@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: ["@evalia/db", "@evalia/core", "@evalia/ai", "@evalia/parsers"],
-  serverExternalPackages: ["pg", "unpdf", "canvas", "undici"],
+  serverExternalPackages: ["pg", "unpdf", "@napi-rs/canvas", "undici"],
 };
 
 export default withNextIntl(nextConfig);
