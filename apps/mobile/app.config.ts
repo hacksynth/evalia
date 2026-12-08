@@ -36,6 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: "app.evalia.mobile",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
+      monochromeImage: "./assets/adaptive-icon-monochrome.png",
       backgroundColor: "#171717",
     },
     permissions: [
