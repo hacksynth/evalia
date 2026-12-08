@@ -68,6 +68,27 @@ export function AuthForm({
   async function handleOAuthSignIn(provider: string) {
     setError(null);
     setOauthLoading(provider);
+
+    // When embedded inside the Evalia Tauri desktop app, route OAuth/OIDC through
+    // the system default browser so providers like Google never block WebView sign-in.
+    const desktopBridge =
+      typeof window !== "undefined"
+        ? (
+            window as unknown as {
+              __EVALIA_DESKTOP__?: { startOAuth?: (providerId: string) => void };
+            }
+          ).__EVALIA_DESKTOP__
+        : undefined;
+    if (desktopBridge?.startOAuth) {
+      try {
+        desktopBridge.startOAuth(provider);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Desktop OAuth launch failed");
+        setOauthLoading(null);
+      }
+      return;
+    }
+
     try {
       const res = await authClient.signIn.social({
         provider,

@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/.next", "!**/drizzle/meta", "!**/public/sw.js", "!release-artifacts"]
+    "includes": ["**", "!**/.next", "!**/drizzle/meta", "!**/public/sw.js", "!release-artifacts", "!**/src-tauri/target"]
   },
   "formatter": { "enabled": false },
   "assist": { "enabled": false },

@@ -9,6 +9,8 @@ next-env.d.ts
 
 # Builds
 dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/schemas/
 release-artifacts/
 *.tsbuildinfo
 

@@ -232,3 +232,12 @@ export function resolveCanonicalServerUrl(
   }
   return fallbackUrl.trim().replace(/\/+$/, "");
 }
+
+/**
+ * Produces a Better Auth / better-call compatible signed session cookie value:
+ * `<rawToken>.<base64(HMAC-SHA256(secret, rawToken))>`.
+ */
+export function signBetterAuthSessionCookieValue(rawToken: string, secret: string): string {
+  const signature = createHmac("sha256", secret).update(rawToken).digest("base64");
+  return `${rawToken}.${signature}`;
+}

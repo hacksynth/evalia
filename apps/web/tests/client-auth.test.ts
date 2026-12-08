@@ -13,6 +13,7 @@ import {
   normalizePairingCode,
   PAIRING_CODE_ALPHABET,
   resolveCanonicalServerUrl,
+  signBetterAuthSessionCookieValue,
   signHandoffCookiePayload,
   validateClientRedirectUri,
   verifyHandoffCookiePayload,
@@ -194,4 +195,14 @@ test("pure-TS QR encoder produces valid ISO/IEC 18004 matrices, version bits, an
 
   // Overflow throws clean error
   assert.throws(() => encodeQrMatrix("x".repeat(300)), /too long/i);
+});
+
+test("signBetterAuthSessionCookieValue produces HMAC-SHA256 base64 compatible with Better Auth", async () => {
+  const { createHmac } = await import("node:crypto");
+  const token = "rawSessionTokenExample123456";
+  const secret = "evalia-test-secret-32-characters-long";
+  const signed = signBetterAuthSessionCookieValue(token, secret);
+  const [rawPart, sigPart] = signed.split(".");
+  assert.equal(rawPart, token);
+  assert.equal(sigPart, createHmac("sha256", secret).update(token).digest("base64"));
 });
