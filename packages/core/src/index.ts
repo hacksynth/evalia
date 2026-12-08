@@ -7,6 +7,8 @@ export * from "./interop.ts";
 export * from "./mastery.ts";
 export * from "./offline-sync.ts";
 export * from "./oidc.ts";
+export * from "./rate-limit.ts";
+export * from "./security.ts";
 export * from "./storage.ts";
 export * from "./templates.ts";
 export * from "./zip.ts";

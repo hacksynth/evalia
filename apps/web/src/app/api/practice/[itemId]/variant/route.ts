@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { AiModelNotConfiguredError, getUserChatModel } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 export async function POST(
   _request: Request,
@@ -11,6 +12,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { itemId } = await context.params;
 
   const [row] = await db

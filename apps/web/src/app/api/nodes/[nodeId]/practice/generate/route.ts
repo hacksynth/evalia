@@ -12,6 +12,7 @@ import { z } from "zod";
 import { AiModelNotConfiguredError, getUserChatModel } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
 import { chunksToCitations, retrieveSubjectChunks } from "@/server/rag";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 const generatePracticeSchema = z.object({
   count: z.number().int().min(1).max(10).default(4),
@@ -29,6 +30,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { nodeId } = await context.params;
 
   const [owned] = await db

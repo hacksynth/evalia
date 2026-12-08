@@ -8,7 +8,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evalia}
       POSTGRES_DB: ${POSTGRES_DB:-evalia}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Bound to localhost by default so the database is not reachable from the network.
+      # Set POSTGRES_BIND=0.0.0.0 only if you really need remote access.
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - evalia_pgdata:/var/lib/postgresql/data
       - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql:ro
@@ -38,6 +40,8 @@ services:
       EVALIA_ENCRYPTION_KEY: ${EVALIA_ENCRYPTION_KEY:-replace-with-strong-encryption-secret}
       EVALIA_AUTH_MODE: ${EVALIA_AUTH_MODE:-standard}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      EVALIA_ADMIN_EMAIL: ${EVALIA_ADMIN_EMAIL:-}
+      EVALIA_AI_RATE_LIMIT_PER_MINUTE: ${EVALIA_AI_RATE_LIMIT_PER_MINUTE:-30}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

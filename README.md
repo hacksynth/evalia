@@ -43,7 +43,8 @@ Modern studying is fragmented across PDF readers, note apps, flashcard decks, an
 
 ```bash
 cp .env.example .env
-# Edit BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env
+# Set BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env (openssl rand -hex 32);
+# the server refuses to start in production with the placeholder values
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
@@ -51,7 +52,8 @@ docker compose -f docker-compose.ghcr.yml up -d
 
 ```bash
 cp .env.example .env
-# Edit BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env
+# Set BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env (openssl rand -hex 32);
+# the server refuses to start in production with the placeholder values
 docker compose up -d
 ```
 

@@ -1,4 +1,4 @@
-import { isEmailDomainAllowed } from "@evalia/core";
+import { isBootstrapAdminEmail, isEmailDomainAllowed, isEmailVerifiedClaim } from "@evalia/core";
 import { accounts, db, sessions, systemSettings, users, verifications } from "@evalia/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -108,7 +108,9 @@ function toGenericOAuthConfigs(oidcList: RuntimeOidcProviderConfig[]): GenericOA
         email: email || undefined,
         name: displayName,
         image: typeof profile.picture === "string" ? profile.picture : undefined,
-        emailVerified: Boolean(profile.email_verified ?? true),
+        // Only trust an explicit email_verified=true claim; a missing claim must not
+        // let an SSO identity be linked to an existing local account.
+        emailVerified: isEmailVerifiedClaim(profile.email_verified),
       };
     },
   }));
@@ -122,6 +124,8 @@ function createAuthInstance(oidcList: RuntimeOidcProviderConfig[]) {
       : [nextCookies()];
 
   return betterAuth({
+    // Production startup refuses missing/placeholder secrets (see instrumentation.ts);
+    // the fallback only applies to local development.
     secret:
       process.env.BETTER_AUTH_SECRET ?? "evalia-dev-secret-change-in-production-32chars",
     baseURL:
@@ -157,16 +161,25 @@ function createAuthInstance(oidcList: RuntimeOidcProviderConfig[]) {
       user: {
         create: {
           before: async (user) => {
-            const [existingCount] = await db.select({ value: count() }).from(users);
-            const totalUsers = Number(existingCount?.value ?? 0);
-
-            if (totalUsers === 0) {
-              return {
-                data: {
-                  ...user,
-                  role: "admin",
-                },
-              };
+            const bootstrapAdmins = process.env.EVALIA_ADMIN_EMAIL?.trim();
+            if (bootstrapAdmins) {
+              // Explicit admin allowlist: listed emails become admin, and until one of them
+              // has registered nobody else can sign up, so a fresh public instance can't be claimed.
+              if (isBootstrapAdminEmail(user.email, bootstrapAdmins)) {
+                return { data: { ...user, role: "admin" } };
+              }
+              const [adminCount] = await db
+                .select({ value: count() })
+                .from(users)
+                .where(eq(users.role, "admin"));
+              if (Number(adminCount?.value ?? 0) === 0) {
+                throw new Error("This instance is awaiting administrator setup.");
+              }
+            } else {
+              const [existingCount] = await db.select({ value: count() }).from(users);
+              if (Number(existingCount?.value ?? 0) === 0) {
+                return { data: { ...user, role: "admin" } };
+              }
             }
 
             const allowed = await isSignupAllowed();
