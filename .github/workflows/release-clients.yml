@@ -380,7 +380,8 @@ jobs:
             KS_B64=$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \t\r\n' | tr -- '-_' '+/')
             while [ $(( ${#KS_B64} % 4 )) -ne 0 ]; do KS_B64="${KS_B64}="; done
             if ! printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore" 2>/dev/null; then
-              echo "::error title=Bad ANDROID_KEYSTORE_BASE64::Secret is not valid base64 after cleanup (length ${#KS_B64}). Re-create it with: base64 -w0 release.keystore"
+              BAD=$(printf '%s' "$KS_B64" | tr -d 'A-Za-z0-9+/=' | od -An -tx1 | tr -s ' \n' ' ' | cut -c1-200)
+              echo "::error title=Bad ANDROID_KEYSTORE_BASE64::Secret is not valid base64 after cleanup (length ${#KS_B64}; stray byte codes:${BAD:- none}). Re-create it with: base64 -w0 release.keystore"
               exit 1
             fi
             unset KS_B64
