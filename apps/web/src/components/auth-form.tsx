@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { LogoMark } from "@/components/logo-mark";
 import { authClient } from "@/lib/auth-client";
 import type { OAuthProviderId } from "@/server/auth";
 import type { SsoLoginButtonInfo } from "@/server/oidc";
@@ -126,9 +127,7 @@ export function AuthForm({
       <div className="feature-card-elevated w-full max-w-[420px] p-8">
         <div className="mb-6">
           <div className="mb-4 flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-[var(--color-primary)] font-mono text-[12px] font-semibold text-[var(--color-on-primary)]">
-              ▲
-            </span>
+            <LogoMark size={24} />
             <span className="type-mono-eyebrow">{tCommon("appName")}</span>
           </div>
           <h1 className="type-heading-md m-0">

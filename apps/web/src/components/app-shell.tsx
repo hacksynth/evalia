@@ -22,6 +22,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { LogoMark } from "@/components/logo-mark";
 import { usePwa } from "@/components/pwa-provider";
 import { useTheme } from "@/components/theme-provider";
 import { authClient } from "@/lib/auth-client";
@@ -77,9 +78,7 @@ export function AppShell({ user, children }: AppShellProps) {
             href="/"
             className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[var(--color-ink)] no-underline"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--color-primary)] font-mono text-[12px] font-semibold text-[var(--color-on-primary)]">
-              ▲
-            </span>
+            <LogoMark size={24} />
             {!collapsed && <span>{t("common.appName")}</span>}
           </Link>
           <button

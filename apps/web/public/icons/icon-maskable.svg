@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
   <title>Evalia</title>
-  <rect width="512" height="512" fill="#171717" />
-  <polygon points="256,144 374,356 138,356" fill="#ffffff" />
+  <rect width="64" height="64" fill="#171717" />
+  <g transform="translate(32 32) scale(0.78) translate(-32 -32)"><path d="M19 17 V47 M19 17 H35 M19 32 H30 M19 47 H35" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="45" cy="17" r="4.5" fill="#f5a623"/><circle cx="40" cy="32" r="4.5" fill="#7928ca"/><circle cx="45" cy="47" r="4.5" fill="#0070f3"/></g>
 </svg>
