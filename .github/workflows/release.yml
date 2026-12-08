@@ -25,7 +25,7 @@ jobs:
       release_tag: ${{ steps.tag.outputs.release_tag }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Resolve release tag
         id: tag
@@ -77,7 +77,7 @@ jobs:
     needs: artifacts
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup QEMU
         uses: docker/setup-qemu-action@v4
@@ -132,7 +132,7 @@ jobs:
     needs: [artifacts, docker]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Download release artifacts
         uses: actions/download-artifact@v8
