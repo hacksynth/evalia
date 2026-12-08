@@ -338,7 +338,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+          # No `cache: gradle`: the android/ project only exists after `expo prebuild`,
+          # so setup-java finds no Gradle files to key the cache on and fails.
 
       - name: Install dependencies (hoisted layout for native autolinking)
         # React Native / Expo autolinking in SDK 53 expects a flat node_modules; the hoisted
