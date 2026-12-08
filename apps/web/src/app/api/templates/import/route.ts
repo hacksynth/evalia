@@ -4,7 +4,7 @@ import {
   parseCommunityTemplateJson,
 } from "@evalia/core";
 import { db, sharedPackages } from "@evalia/db";
-import { assertSafeExternalUrl } from "@evalia/parsers";
+import { safeExternalFetch } from "@evalia/parsers";
 import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
@@ -69,10 +69,9 @@ export async function POST(request: Request) {
           .set({ cloneCount: sql`${sharedPackages.cloneCount} + 1` })
           .where(eq(sharedPackages.id, pkg.id));
       } else if (body.templateUrl) {
-        const safeUrl = await assertSafeExternalUrl(body.templateUrl.trim());
-        const res = await fetch(safeUrl.toString(), {
+        const res = await safeExternalFetch(body.templateUrl.trim(), {
           headers: { Accept: "application/json" },
-          signal: AbortSignal.timeout(15_000),
+          timeoutMs: 15_000,
         });
         if (!res.ok) {
           return NextResponse.json(
@@ -80,8 +79,10 @@ export async function POST(request: Request) {
             { status: 400 },
           );
         }
-        const rawText = await res.text();
-        if (rawText.length > 10 * 1024 * 1024) {
+        let rawText: string;
+        try {
+          rawText = await res.text(10 * 1024 * 1024);
+        } catch {
           return NextResponse.json({ error: "Template exceeds 10MB size limit" }, { status: 400 });
         }
         bundle = parseCommunityTemplateJson(rawText);

@@ -1,5 +1,5 @@
 import { extractText, getDocumentProxy } from "unpdf";
-import { assertSafeExternalUrl } from "./ssrf.ts";
+import { safeExternalFetch } from "./ssrf.ts";
 import type { DocumentParser, ParsedDocument, ParsedSection, ParserInput } from "./types.ts";
 
 export class MarkdownParser implements DocumentParser {
@@ -129,22 +129,21 @@ export class WebUrlParser implements DocumentParser {
     if (!input.url) {
       throw new Error("WebUrlParser requires a url");
     }
-    const safeUrl = await assertSafeExternalUrl(input.url);
-    const response = await fetch(safeUrl.toString(), {
+    const response = await safeExternalFetch(input.url, {
       headers: {
-        "User-Agent": "EvaliaBot/0.1 (+https://github.com/hacksynth/evalia)",
+        "User-Agent": "EvaliaBot/0.3 (+https://github.com/hacksynth/evalia)",
         Accept: "text/html, text/markdown, text/plain;q=0.9",
       },
-      redirect: "follow",
-      signal: AbortSignal.timeout(15_000),
+      timeoutMs: 15_000,
     });
+    const safeUrl = response.url;
 
     if (!response.ok) {
       throw new Error(`Failed to fetch URL (${response.status})`);
     }
 
     const contentType = response.headers.get("content-type") ?? "";
-    const text = await response.text();
+    const text = await response.text(10 * 1024 * 1024);
 
     if (contentType.includes("markdown")) {
       return new MarkdownParser().parse({ text, filename: safeUrl.hostname });

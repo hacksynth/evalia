@@ -28,7 +28,7 @@ export interface MultimodalVisionPdfParserOptions {
 }
 
 function detectImageMime(filename?: string, explicitMime?: string): string | null {
-  if (explicitMime && explicitMime.startsWith("image/")) {
+  if (explicitMime?.startsWith("image/")) {
     return explicitMime.split(";")[0]!.trim().toLowerCase();
   }
   const lower = (filename ?? "").toLowerCase();
@@ -496,6 +496,7 @@ export class ExternalHttpParser implements DocumentParser {
       method: "POST",
       headers,
       body: form,
+      redirect: "error",
       signal: AbortSignal.timeout(this.config.timeoutMs ?? 120_000),
     });
 
@@ -532,6 +533,7 @@ export class ExternalHttpParser implements DocumentParser {
       const res = await fetch(targetUrl.toString(), {
         method: "GET",
         headers,
+        redirect: "manual",
         signal: AbortSignal.timeout(8_000),
       });
       return {
