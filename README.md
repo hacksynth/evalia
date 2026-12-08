@@ -4,6 +4,8 @@
 
 [简体中文](./README.zh-CN.md) · [Architecture](./ARCHITECTURE.md) · [Design System](./DESIGN.md)
 
+![Evalia Tri-Pane Study Workspace](./docs/images/en/study-workspace.png)
+
 ---
 
 ## Why Evalia?
@@ -17,6 +19,16 @@ Modern studying is fragmented across PDF readers, note apps, flashcard decks, an
 - **Self-Host First**: Just 2 Docker containers (`evalia` + `pgvector/pgvector:pg17`) with optional GitHub/Google OAuth and Local FS or S3 / Cloudflare R2 / MinIO object storage.
 - **Data Interoperability & Learning Analytics**: Import/export Anki `.apkg`, Markdown, and JSON question banks, full-subject backup & restore, plus a Learning Analytics dashboard with 30-day FSRS forgetting curve projections, review workload heatmaps, and historical exam score trends.
 - **BYOK & Model-Agnostic**: Native support for OpenAI, Anthropic, Google Gemini, OpenAI-compatible gateways (DeepSeek, OpenRouter), and local Ollama with role-based routing (`reasoning`, `fast`, `embedding`).
+
+## Screenshots
+
+| **Learn — Knowledge Tree, Lessons & Context AI Tutor** | **Spaced Practice — FSRS + AI Concept Variants** |
+| :---: | :---: |
+| ![Study Workspace](./docs/images/en/study-workspace.png) | ![Spaced Practice](./docs/images/en/spaced-practice.png) |
+
+| **Exams — Rubric Grading & Closed-Loop Diagnostics (Dark)** | **Learning Analytics — Forgetting Curve & Review Heatmap** |
+| :---: | :---: |
+| ![Exam Diagnostics](./docs/images/en/exam-diagnostics.png) | ![Learning Analytics](./docs/images/en/learning-analytics.png) |
 
 ## Quick Start (Docker Compose)
 

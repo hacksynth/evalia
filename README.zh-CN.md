@@ -4,6 +4,8 @@
 
 [English](./README.md) · [系统架构](./ARCHITECTURE.md) · [前端设计规范](./DESIGN.md)
 
+![Evalia 三栏学习工作台](./docs/images/zh-CN/study-workspace.png)
+
 ---
 
 ## 核心特性
@@ -17,6 +19,16 @@
 - **极简自托管与灵活扩展**：默认仅需 `Docker Compose` 2 个容器（`evalia` + `pgvector/pgvector:pg17`），可选启用 GitHub / Google OAuth 登录及 S3 / Cloudflare R2 / MinIO 对象存储。
 - **数据互通与学习统计**：支持 Anki `.apkg` / Markdown / JSON 题库导入导出、整科数据备份与迁移恢复，并提供 30 天遗忘曲线预测、复习负载热力图与历史模考趋势面板。
 - **BYOK 多厂商分角色路由**：原生支持 OpenAI、Anthropic、Google Gemini、OpenAI 兼容网关（DeepSeek / OpenRouter）及本地 Ollama，可为 `reasoning` / `fast` / `embedding` 分别指定模型。
+
+## 界面预览
+
+| **学 — 知识概念树、结构化精讲与上下文 AI 导师** | **练 — FSRS 间隔复习与 AI 动态变式批改** |
+| :---: | :---: |
+| ![三栏学习工作台](./docs/images/zh-CN/study-workspace.png) | ![间隔练习室](./docs/images/zh-CN/spaced-practice.png) |
+
+| **考 — Rubric 结构化阅卷与知识树诊断（深色模式）** | **统计 — 30 天遗忘曲线预测与复习热力图** |
+| :---: | :---: |
+| ![考后诊断报告](./docs/images/zh-CN/exam-diagnostics.png) | ![学习统计面板](./docs/images/zh-CN/learning-analytics.png) |
 
 ## 快速自托管（Docker Compose）
 
