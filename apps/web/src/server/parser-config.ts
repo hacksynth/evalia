@@ -64,7 +64,7 @@ export async function getStoredParserConfig(): Promise<StoredParserConfig> {
       .select()
       .from(systemSettings)
       .where(eq(systemSettings.key, SETTINGS_KEY));
-    if (row && row.value && typeof row.value === "object") {
+    if (row?.value && typeof row.value === "object") {
       const val = row.value as Partial<StoredParserConfig>;
       return {
         defaultPdfParser:

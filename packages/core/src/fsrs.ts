@@ -4,7 +4,7 @@ import {
   fsrs,
   type Grade,
   Rating,
-  State,
+  type State,
 } from "ts-fsrs";
 
 export type EvaliaRating = 1 | 2 | 3 | 4;
@@ -124,7 +124,7 @@ export function computeCardRetrievability(
   // FSRS v4.5/v5 standard power-law decay: R(t) = (1 + (19/81) * t / S)^(-0.5)
   const factor = 19 / 81;
   const decay = -0.5;
-  const r = Math.pow(1 + (factor * elapsedDays) / snapshot.stability, decay);
+  const r = (1 + (factor * elapsedDays) / snapshot.stability) ** decay;
   return Math.max(0, Math.min(1, r));
 }
 

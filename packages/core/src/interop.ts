@@ -187,7 +187,7 @@ function normalizePortableItem(raw: Record<string, unknown>): PortablePracticeIt
           }
           return null;
         })
-        .filter((o): o is { id: string; text: string } => Boolean(o && o.text))
+        .filter((o): o is { id: string; text: string } => Boolean(o?.text))
     : undefined;
 
   const correctOptionIds = Array.isArray(pd.correctOptionIds)
@@ -295,7 +295,7 @@ export function serializeSubjectBackupJson(bundle: EvaliaSubjectBackupBundle): s
 
 export function parseSubjectBackupJson(jsonText: string): EvaliaSubjectBackupBundle {
   const parsed = JSON.parse(jsonText) as Partial<EvaliaSubjectBackupBundle>;
-  if (!parsed || parsed.schemaVersion !== "evalia.backup.v1") {
+  if (parsed?.schemaVersion !== "evalia.backup.v1") {
     throw new Error(
       'Unsupported backup format: expected schemaVersion "evalia.backup.v1".',
     );
@@ -421,7 +421,7 @@ export function exportSubjectToMarkdown(params: {
     }
   }
 
-  return lines.join("\n").trim() + "\n";
+  return `${lines.join("\n").trim()}\n`;
 }
 
 /**
