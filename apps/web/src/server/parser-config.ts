@@ -236,7 +236,7 @@ export async function buildVisionPdfParserForUser(
               {
                 type: "file" as const,
                 data: input.buffer,
-                mimeType: "application/pdf",
+                mediaType: "application/pdf",
               },
             ]
           : [
@@ -244,7 +244,7 @@ export async function buildVisionPdfParserForUser(
               {
                 type: "image" as const,
                 image: input.buffer,
-                mimeType: input.mimeType,
+                mediaType: input.mimeType,
               },
             ];
 
@@ -256,7 +256,7 @@ export async function buildVisionPdfParserForUser(
             content: contentParts,
           },
         ],
-        maxTokens: 4096,
+        maxOutputTokens: 4096,
       });
 
       return text;

@@ -137,8 +137,9 @@ export class MultimodalVisionPdfParser implements DocumentParser {
         try {
           const rendered = await renderPageAsImage(pdfProxy, pageNumber, {
             scale: this.renderScale,
-            canvas: async () => {
-              const modName = "canvas";
+            // Optional peer: install @napi-rs/canvas to enable page rendering for vision OCR.
+            canvasImport: async () => {
+              const modName = "@napi-rs/canvas";
               return (await import(/* webpackIgnore: true */ modName)) as never;
             },
           });

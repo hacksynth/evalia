@@ -15,9 +15,9 @@
     "@evalia/db": "workspace:*",
     "@evalia/parsers": "workspace:*",
     "better-auth": "^1.2.7",
-    "drizzle-orm": "^0.41.0",
-    "katex": "^0.16.22",
-    "lucide-react": "^0.487.0",
+    "drizzle-orm": "^0.45.4",
+    "katex": "^0.16.47",
+    "lucide-react": "^1.89.0",
     "next": "^15.3.1",
     "next-intl": "^4.0.2",
     "react": "^19.1.0",
@@ -27,7 +27,7 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "undici": "^7.30.5",
-    "zod": "^3.24.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.4",

@@ -78,7 +78,7 @@ export async function getUserChatModel(
 
 export async function getUserEmbeddingModel(
   userId: string,
-): Promise<{ model: EmbeddingModel<string>; resolved: ResolvedRoleModel } | null> {
+): Promise<{ model: EmbeddingModel; resolved: ResolvedRoleModel } | null> {
   const resolved = await resolveUserRoleModel(userId, "embedding");
   if (!resolved) return null;
   try {
