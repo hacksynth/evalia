@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Security
 - Remote URL fetches (web import, template URL import) now follow redirects manually and re-validate every hop, and re-check resolved addresses at socket-connect time to block DNS rebinding. The private-address blocklist now covers CGNAT, documentation/benchmark ranges, multicast, reserved, NAT64, 6to4 and every IPv4-mapped IPv6 form. Remote template bodies are size-limited while streaming.
 - Production startup refuses missing, placeholder or short `BETTER_AUTH_SECRET` / `EVALIA_ENCRYPTION_KEY` (bypass for throwaway trials: `EVALIA_ALLOW_INSECURE_SECRETS=true`).
@@ -23,8 +25,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Workspace package versions aligned to 0.3.0; `/api/health` reports the root package version.
 
 ### Added
+- Native clients: Tauri v2 desktop app (`apps/desktop`: macOS, Windows, Linux) and Expo mobile app (`apps/mobile`), with client auth protocol, QR / 6-character pairing and the shared `@evalia/sdk`.
+- `release-clients.yml`: client releases on `client-v*` tags (desktop installers, Android APK, optional EAS builds, SHA256SUMS); `apps/mobile/eas.json`.
+- CI jobs for the clients (SDK, desktop UI, mobile) and the desktop Rust crate (fmt, clippy, test).
+- Evalia brand logo, favicon and PWA icons.
 - Biome linting (`pnpm lint`) in CI.
 - Unit tests for SSRF guards, secret validation and rate limiting.
+
+### Changed
+- Dependency upgrades: AI SDK 7 and providers, Zod 4, drizzle-orm 0.45, unpdf 2.2, lucide-react, KaTeX 0.19, and current major versions of the GitHub Actions used in CI/release.
 
 ## [0.3.0] - 2026-12-08
 

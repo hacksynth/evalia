@@ -53,7 +53,7 @@ function readPreviewState(): DesktopStateSnapshot {
     preferences: { ...DEFAULT_PREFERENCES },
     dueSummary: { dueCount: 0, nextDueAt: null, lastCheckedAt: null },
     updaterConfigured: false,
-    appVersion: "0.3.0-preview",
+    appVersion: "0.4.0-preview",
   };
 }
 
@@ -247,7 +247,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     return {
       configured: false,
       available: false,
-      currentVersion: "0.3.0-preview",
+      currentVersion: "0.4.0-preview",
       message: "Updater is only available in packaged desktop builds.",
     };
   }

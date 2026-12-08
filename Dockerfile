@@ -21,7 +21,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @evalia/web build
 
 FROM node:22-alpine AS runner
-ARG EVALIA_VERSION=0.3.0
+ARG EVALIA_VERSION=0.4.0
 LABEL org.opencontainers.image.title="Evalia" \
       org.opencontainers.image.description="Open-source AI-native platform for learning, spaced practice, CAT diagnostics, and exams." \
       org.opencontainers.image.source="https://github.com/hacksynth/evalia" \
