@@ -25,7 +25,7 @@ jobs:
       release_tag: ${{ steps.tag.outputs.release_tag }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Resolve release tag
         id: tag
@@ -77,7 +77,7 @@ jobs:
     needs: artifacts
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup QEMU
         uses: docker/setup-qemu-action@v3
@@ -100,7 +100,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}},value=${{ needs.artifacts.outputs.release_tag }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.artifacts.outputs.release_tag }}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !contains(needs.artifacts.outputs.release_tag, '-') }}
             type=sha,prefix=sha-
 
       - name: Build and push multi-arch image
@@ -132,7 +132,7 @@ jobs:
     needs: [artifacts, docker]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download release artifacts
         uses: actions/download-artifact@v4
