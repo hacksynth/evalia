@@ -1,24 +1,27 @@
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import { AppShell } from "@/components/app-shell";
+import { PracticeRunner } from "@/components/practice-runner";
 import { getCurrentUser } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function PracticePlaceholderPage() {
+export default async function PracticePage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    subjectId?: string;
+    conceptNodeId?: string;
+    includeUpcoming?: string;
+  }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const t = await getTranslations("today");
+  const { subjectId, conceptNodeId, includeUpcoming } = await searchParams;
 
   return (
-    <AppShell user={user}>
-      <div className="feature-card">
-        <div className="type-mono-eyebrow mb-1">FSRS QUEUE</div>
-        <h1 className="type-heading-md m-0">{t("dueReviewsTitle")}</h1>
-        <p className="mt-2 mb-0 text-[14px] text-[var(--color-body)]">
-          {t("dueReviewsEmpty")}
-        </p>
-      </div>
-    </AppShell>
+    <PracticeRunner
+      initialSubjectId={subjectId}
+      initialConceptNodeId={conceptNodeId}
+      initialIncludeUpcoming={includeUpcoming === "true"}
+    />
   );
 }

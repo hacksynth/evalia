@@ -3,7 +3,7 @@
 > **Evalia** — Open-source AI-native platform for learning, spaced practice, and exams.  
 > 开源的 AI 原生「学、练、考」一体化平台。
 
-- **Status**: Draft v1.0 (Aligned)
+- **Status**: v0.1 Implemented (Phase 1 + v0.1 Narrow Closed Loop Complete)
 - **License**: Apache-2.0
 - **Repository**: `git@github.com:hacksynth/evalia.git`
 
@@ -539,18 +539,32 @@ export interface DocumentParser {
 
 ## 9. 演进路线图与里程碑边界
 
-### Phase 1：工程骨架与基础地基（当前下一步）
-- [ ] 开源基础文件：`LICENSE`（Apache-2.0）、中英双语 `README.md` / `README.zh-CN.md`、`.env.example`、`.gitignore`。
-- [ ] `pnpm` Monorepo 脚手架：`apps/web` + `packages/{db,core,ai,parsers}`。
-- [ ] PostgreSQL + `pgvector` Drizzle Schema 与初始迁移、`docker-compose.yml`、`Dockerfile`、`/api/health`。
-- [ ] Better Auth（邮箱密码 + `local_single_user` 快捷模式）+ AI 厂商配置与三角色路由设置页。
-- [ ] 温润学术风 Design Token、浅/深色主题与 `next-intl` 中英双语框架。
+### Phase 1：工程骨架与基础地基（已完成 ✅）
+- [x] 开源基础文件：`LICENSE`（Apache-2.0）、中英双语 `README.md` / `README.zh-CN.md`、`.env.example`、`.gitignore`。
+- [x] `pnpm` Monorepo 脚手架：`apps/web` + `packages/{db,core,ai,parsers}`。
+- [x] PostgreSQL + `pgvector` Drizzle Schema 与初始迁移、`docker-compose.yml`、`Dockerfile`、`/api/health`。
+- [x] Better Auth（邮箱密码 + `local_single_user` 快捷模式）+ AI 厂商配置与三角色路由设置页。
+- [x] Vercel Geist Design System（见 [DESIGN.md](./DESIGN.md)）、浅/深色主题与 `next-intl` 中英双语框架。
 
-### v0.1：端到端「学-练-考」窄闭环（首个可用发布版）
-- [ ] 科目创建：支持上传 `MD / TXT / 文本 PDF / Web URL` 异步解析向量化，或输入目标生成知识概念树。
-- [ ] 「学」模块：知识树浏览与编辑、节点结构化精讲生成与原文引用溯源、上下文 AI 导师（划词追问 + 费曼复述 + 一键转练习卡）。
-- [ ] 「练」模块：`ts-fsrs` 复习队列、4 大题型（闪卡/单多选/填空/简答）、AI 同知识点变式出题、简答题 AI 依要点批改与评分建议。
-- [ ] 「考」模块：AI 蓝图组卷、限时无提示模考、客观即判 + Rubric 结构化 AI 阅卷、知识树诊断报告、错题自动回流 FSRS 与双层掌握度实时联动。
+### v0.1：端到端「学-练-考」窄闭环（已完成 ✅）
+- [x] 科目创建：支持上传 `MD / TXT / 文本 PDF / Web URL` 解析切片与向量化，或输入目标生成知识概念树。
+- [x] 「学」模块：三栏工作台、知识树浏览与编辑、Hybrid RAG 节点结构化精讲与原文引用溯源、上下文 AI 导师（划词追问 + 费曼复述 + 一键转练习卡）。
+- [x] 「练」模块：`ts-fsrs` 复习队列、5 类题型（闪卡/单选/多选/填空/简答）、AI 同知识点变式出题、简答题 AI 依要点 Rubric 批改与评分建议。
+- [x] 「考」模块：AI 蓝图组卷、防泄题限时模考、客观即判 + Rubric 结构化 AI 阅卷、知识树掌握度变化诊断报告、错题自动回流 FSRS 与双层掌握度实时联动。
+
+---
+
+## 10. v0.1 已落地服务与 API 契约总览
+
+| 领域 | 路由 / 服务模块 | 核心能力 |
+| :--- | :--- | :--- |
+| **基础设施** | `apps/web/src/server/{ai-router,rag,storage,mastery-service}.ts` | BYOK 三角色模型路由、pgvector + FTS RRF 混合检索、本地安全存储、双层掌握度重算与树聚合 |
+| **科目与资料** | `GET/POST /api/subjects`, `GET/PATCH/DELETE /api/subjects/[id]`, `POST/DELETE /api/subjects/[id]/sources` | 科目管理、PDF/MD/TXT 文件上传与 SSRF 防护 URL 抓取、切片与向量入库 |
+| **知识树与精讲** | `POST /api/subjects/[id]/tree/generate`, `POST /api/subjects/[id]/nodes`, `GET/PATCH/DELETE /api/nodes/[nodeId]`, `POST /api/nodes/[nodeId]/lesson/generate` | AI 生成概念树、手动编辑讲义、Hybrid RAG 生成带页码/段落溯源的结构化精讲 |
+| **上下文导师** | `GET/POST /api/nodes/[nodeId]/tutor`, `POST /api/nodes/[nodeId]/tutor/convert-card` | `socratic / feynman / qa` 三模式上下文辅导、划词引用、一键转 FSRS 练习卡 |
+| **FSRS 间隔练习** | `POST /api/nodes/[nodeId]/practice/generate`, `GET /api/practice/queue`, `POST /api/practice/[itemId]/{variant,grade-short-answer,review}` | 多题型批量出题、到期复习队列与间隔预览、AI 同概念动态变式、简答 Rubric 批改、FSRS 更新与掌握度联动 |
+| **考试与诊断闭环** | `GET/POST /api/exams`, `GET/DELETE /api/exams/[examId]`, `POST /api/exams/[examId]/{start,submit}`, `PATCH /api/exams/[examId]/answers` | 蓝图组卷、考中隐藏答案与草稿自动保存、客观即判 + Rubric AI 主观阅卷、知识树诊断报告与错题自动同步回 FSRS |
+| **认证与系统设置** | `/api/auth/[...all]`, `/api/health`, `/api/locale`, `/api/settings/{providers,providers/test,routes,system}` | Better Auth、单人本地模式、BYOK 厂商 AES-256-GCM 加密管理、连通性测试与管理员注册开关 |
 
 ### v0.2：高阶能力与自托管打磨
 - [ ] GitHub / Google OAuth 登录。

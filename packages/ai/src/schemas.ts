@@ -44,6 +44,10 @@ export const practiceItemOutputSchema = z.object({
   rubric: z.array(rubricCriterionSchema).optional(),
 });
 
+export const practiceBatchOutputSchema = z.object({
+  items: z.array(practiceItemOutputSchema).min(1),
+});
+
 export const rubricGradingOutputSchema = z.object({
   criteriaResults: z.array(
     z.object({
@@ -58,4 +62,28 @@ export const rubricGradingOutputSchema = z.object({
   overallFeedback: z.string(),
   suggestedFsrsRating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   improvedAnswerExample: z.string(),
+});
+
+export const examQuestionGeneratedSchema = z.object({
+  conceptNodeId: z.string().min(1),
+  questionType: z.enum(["single_choice", "multiple_choice", "fill_blank", "short_answer"]),
+  points: z.number().positive(),
+  question: z.string().min(1),
+  options: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+  correctOptionIds: z.array(z.string()).optional(),
+  answer: z.string().optional(),
+  acceptedAnswers: z.array(z.string()).optional(),
+  explanation: z.string().min(1),
+  rubric: z.array(rubricCriterionSchema).optional(),
+});
+
+export const examGenerationOutputSchema = z.object({
+  questions: z.array(examQuestionGeneratedSchema).min(1),
+});
+
+export const diagnosticSynthesisSchema = z.object({
+  summary: z.string().min(1),
+  strengths: z.array(z.string()),
+  weaknesses: z.array(z.string()),
+  recommendedOrder: z.array(z.string()),
 });

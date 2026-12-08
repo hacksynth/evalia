@@ -1,6 +1,6 @@
-import { aiProviderConfigs, db, practiceItems, subjects } from "@evalia/db";
-import { and, count, eq, lte } from "drizzle-orm";
-import { ArrowRight, BookOpen, CalendarClock, Sparkles } from "lucide-react";
+import { aiProviderConfigs, conceptNodes, db, practiceItems, subjects } from "@evalia/db";
+import { and, count, desc, eq, lte } from "drizzle-orm";
+import { AlertTriangle, ArrowRight, BookOpen, CalendarClock, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -19,8 +19,15 @@ export default async function TodayPage() {
   const tCommon = await getTranslations("common");
 
   let providerCount = 0;
-  let subjectCount = 0;
   let dueReviewCount = 0;
+  let subjectRows: Array<{ id: string; title: string; description: string | null }> = [];
+  let atRiskNodes: Array<{
+    id: string;
+    title: string;
+    subjectId: string;
+    subjectTitle: string;
+    masteryScore: number;
+  }> = [];
 
   try {
     const [pCount] = await db
@@ -28,12 +35,6 @@ export default async function TodayPage() {
       .from(aiProviderConfigs)
       .where(eq(aiProviderConfigs.userId, user.id));
     providerCount = Number(pCount?.value ?? 0);
-
-    const [sCount] = await db
-      .select({ value: count() })
-      .from(subjects)
-      .where(eq(subjects.userId, user.id));
-    subjectCount = Number(sCount?.value ?? 0);
 
     const [dCount] = await db
       .select({ value: count() })
@@ -46,8 +47,32 @@ export default async function TodayPage() {
         ),
       );
     dueReviewCount = Number(dCount?.value ?? 0);
+
+    subjectRows = await db
+      .select({
+        id: subjects.id,
+        title: subjects.title,
+        description: subjects.description,
+      })
+      .from(subjects)
+      .where(eq(subjects.userId, user.id))
+      .orderBy(desc(subjects.updatedAt))
+      .limit(6);
+
+    atRiskNodes = await db
+      .select({
+        id: conceptNodes.id,
+        title: conceptNodes.title,
+        subjectId: conceptNodes.subjectId,
+        subjectTitle: subjects.title,
+        masteryScore: conceptNodes.masteryScore,
+      })
+      .from(conceptNodes)
+      .innerJoin(subjects, eq(conceptNodes.subjectId, subjects.id))
+      .where(and(eq(subjects.userId, user.id), eq(conceptNodes.masteryStatus, "at_risk")))
+      .limit(6);
   } catch {
-    // Database might not be pushed yet during first boot
+    // Graceful degradation before DB migration
   }
 
   const statuses = ["unstarted", "learning", "practicing", "mastered", "at_risk"] as const;
@@ -101,9 +126,15 @@ export default async function TodayPage() {
                 {dueReviewCount}
               </span>
             </div>
-            <p className="m-0 text-[13px] leading-relaxed text-[var(--color-body)]">
-              {t("dueReviewsEmpty")}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="m-0 text-[13px] leading-relaxed text-[var(--color-body)]">
+                {t("dueReviewsEmpty")}
+              </p>
+              <Link href="/practice" className="btn btn-primary btn-sm shrink-0 no-underline">
+                <span>{t("startPractice")}</span>
+                <ArrowRight size={13} />
+              </Link>
+            </div>
           </div>
 
           <div className="feature-card flex flex-col justify-between gap-4">
@@ -116,14 +147,67 @@ export default async function TodayPage() {
                 </div>
               </div>
               <span className="tabular-nums font-mono text-[28px] font-semibold leading-none text-[var(--color-ink)]">
-                {subjectCount}
+                {subjectRows.length}
               </span>
             </div>
-            <p className="m-0 text-[13px] leading-relaxed text-[var(--color-body)]">
-              {t("subjectsEmptyDesc")}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="m-0 text-[13px] leading-relaxed text-[var(--color-body)]">
+                {t("subjectsEmptyDesc")}
+              </p>
+              <Link href="/subjects" className="btn btn-secondary btn-sm shrink-0 no-underline">
+                <span>{t("subjectsTitle")}</span>
+                <ArrowRight size={13} />
+              </Link>
+            </div>
           </div>
         </div>
+
+        {atRiskNodes.length > 0 && (
+          <section className="feature-card flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={14} className="text-[var(--status-at-risk)]" />
+              <span className="type-mono-eyebrow">{t("atRiskTitle")}</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {atRiskNodes.map((node) => (
+                <Link
+                  key={node.id}
+                  href={`/subjects/${node.subjectId}?nodeId=${node.id}`}
+                  className="flex items-center justify-between rounded-[6px] border border-[var(--color-hairline)] px-3 py-2 text-[13px] text-[var(--color-ink)] no-underline hover:bg-[var(--color-hairline-soft)]"
+                >
+                  <span className="truncate">
+                    {node.subjectTitle} / <strong>{node.title}</strong>
+                  </span>
+                  <span className="badge-mastery" data-status="at_risk">
+                    {Math.round(node.masteryScore)}%
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {subjectRows.length > 0 && (
+          <section className="feature-card flex flex-col gap-3">
+            <div className="type-mono-eyebrow">{t("subjectsTitle")}</div>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+              {subjectRows.map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/subjects/${s.id}`}
+                  className="rounded-[8px] border border-[var(--color-hairline)] p-3.5 text-[var(--color-ink)] no-underline hover:border-[var(--color-hairline-strong)]"
+                >
+                  <div className="font-medium text-[14px]">{s.title}</div>
+                  {s.description && (
+                    <div className="mt-1 line-clamp-1 text-[12px] text-[var(--color-body)]">
+                      {s.description}
+                    </div>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="feature-card flex flex-col gap-3">
           <div className="type-mono-eyebrow">{t("masteryOverviewTitle")}</div>
