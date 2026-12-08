@@ -16,6 +16,7 @@
     "test": "pnpm -r test",
     "db:generate": "pnpm --filter @evalia/db db:generate",
     "db:migrate": "pnpm --filter @evalia/db db:migrate",
-    "db:push": "pnpm --filter @evalia/db db:push"
+    "db:push": "pnpm --filter @evalia/db db:push",
+    "release:artifacts": "node --experimental-strip-types scripts/build-release-artifacts.mjs"
   }
 }

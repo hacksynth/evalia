@@ -1,0 +1,175 @@
+name: Release Artifacts & GHCR Image
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.3.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  attestations: write
+
+jobs:
+  artifacts:
+    name: Build Standalone & Template Artifacts
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.tag.outputs.release_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "release_tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "release_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run unit tests & typecheck
+        run: |
+          pnpm test
+          pnpm typecheck
+
+      - name: Build Next.js standalone production bundle
+        run: pnpm build
+
+      - name: Package release artifacts & checksums
+        env:
+          RELEASE_VERSION: ${{ steps.tag.outputs.release_tag }}
+        run: pnpm release:artifacts
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: evalia-release-artifacts
+          path: release-artifacts/*
+          retention-days: 30
+
+  docker:
+    name: Build & Push Multi-Arch GHCR Image
+    runs-on: ubuntu-latest
+    needs: artifacts
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.artifacts.outputs.release_tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.artifacts.outputs.release_tag }}
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - name: Build and push multi-arch image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            EVALIA_VERSION=${{ needs.artifacts.outputs.release_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          sbom: true
+          provenance: true
+
+      - name: Attest image provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  github-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [artifacts, docker]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: evalia-release-artifacts
+          path: release-artifacts
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.artifacts.outputs.release_tag }}
+        run: |
+          IMAGE="ghcr.io/${{ github.repository }}:${RELEASE_TAG#v}"
+          NOTES=$(cat <<EOF
+          ## Evalia ${RELEASE_TAG}
+
+          ### Container Image (Multi-Arch: linux/amd64, linux/arm64)
+          \`\`\`bash
+          docker pull ${IMAGE}
+          # Or deploy directly with docker-compose.ghcr.yml:
+          EVALIA_IMAGE_TAG=${RELEASE_TAG#v} docker compose -f docker-compose.ghcr.yml up -d
+          \`\`\`
+
+          ### Release Artifacts
+          - \`evalia-${RELEASE_TAG}-standalone.tar.gz\` — Self-contained Node.js 22 standalone build with PWA assets, Drizzle SQL migrations, and \`start.sh\`
+          - \`evalia-${RELEASE_TAG}-templates.json\` — Curated community learning templates catalog
+          - \`SHA256SUMS.txt\` — SHA-256 verification checksums
+
+          See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for full details.
+          EOF
+          )
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-artifacts/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release-artifacts/* \
+              --title "Evalia ${RELEASE_TAG}" \
+              --notes "$NOTES" \
+              --generate-notes
+          fi

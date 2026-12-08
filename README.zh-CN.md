@@ -1,8 +1,13 @@
 # Evalia
 
+[![CI](https://github.com/hacksynth/evalia/actions/workflows/ci.yml/badge.svg)](https://github.com/hacksynth/evalia/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hacksynth/evalia?display_name=tag)](https://github.com/hacksynth/evalia/releases)
+[![GHCR](https://img.shields.io/badge/ghcr.io-hacksynth%2Fevalia-171717?logo=docker&logoColor=white)](https://github.com/hacksynth/evalia/pkgs/container/evalia)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+
 **开源的 AI 原生「学、练、考」一体化平台。**
 
-[English](./README.md) · [系统架构](./ARCHITECTURE.md) · [前端设计规范](./DESIGN.md)
+[English](./README.md) · [系统架构](./ARCHITECTURE.md) · [前端设计规范](./DESIGN.md) · [更新日志](./CHANGELOG.md)
 
 ![Evalia 三栏学习工作台](./docs/images/zh-CN/study-workspace.png)
 
@@ -34,13 +39,37 @@
 
 ## 快速自托管（Docker Compose）
 
+### 方式一：直接拉取预构建多架构镜像（GHCR，推荐）
+
+```bash
+cp .env.example .env
+# 建议先修改 .env 中的 BETTER_AUTH_SECRET 与 EVALIA_ENCRYPTION_KEY
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+### 方式二：从源码本地构建
+
 ```bash
 cp .env.example .env
 # 建议先修改 .env 中的 BETTER_AUTH_SECRET 与 EVALIA_ENCRYPTION_KEY
 docker compose up -d
 ```
 
-访问 [http://localhost:3000](http://localhost:3000)。首个注册用户自动成为管理员；若仅在本机个人体验，可在 `.env` 中设置 `EVALIA_AUTH_MODE=local_single_user` 免登使用（切勿暴露至公网）。
+容器启动时会自动执行 Drizzle 数据库迁移（`EVALIA_AUTO_MIGRATE=true`）。访问 [http://localhost:3000](http://localhost:3000)，首个注册用户自动成为管理员；若仅在本机个人体验，可在 `.env` 中设置 `EVALIA_AUTH_MODE=local_single_user` 免登使用（切勿暴露至公网）。
+
+## 构建制品与发布（Release Artifacts）
+
+每次发布版本标签（`v*.*.*`）会自动通过 GitHub Actions 生成并发布：
+- **多架构容器镜像**（`linux/amd64` / `linux/arm64`）：`ghcr.io/hacksynth/evalia:latest`（附带 SBOM 与 provenance 证明）
+- **独立运行压缩包**：`evalia-v<version>-standalone.tar.gz`（含 Next.js standalone 服务、PWA 静态资源、Drizzle SQL 迁移与 `start.sh`）
+- **社区精选模板目录**：`evalia-v<version>-templates.json`
+- **完整性校验文件**：`SHA256SUMS.txt`
+
+本地一键打包构建制品：
+
+```bash
+pnpm build && pnpm release:artifacts
+```
 
 ## 本地开发
 
@@ -70,6 +99,7 @@ evalia/
 └── packages/parsers/     # 可插拔 DocumentParser 接口与 MD/TXT/URL/PDF 内置解析器
 ```
 
-## 开源协议
+## 相关文档与开源协议
 
-采用 [Apache-2.0](./LICENSE) 开源协议。
+- [CHANGELOG.md](./CHANGELOG.md) · [CONTRIBUTING.md](./CONTRIBUTING.md) · [SECURITY.md](./SECURITY.md)
+- 采用 [Apache-2.0](./LICENSE) 开源协议。

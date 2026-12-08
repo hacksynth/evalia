@@ -1,8 +1,13 @@
 # Evalia
 
+[![CI](https://github.com/hacksynth/evalia/actions/workflows/ci.yml/badge.svg)](https://github.com/hacksynth/evalia/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hacksynth/evalia?display_name=tag)](https://github.com/hacksynth/evalia/releases)
+[![GHCR](https://img.shields.io/badge/ghcr.io-hacksynth%2Fevalia-171717?logo=docker&logoColor=white)](https://github.com/hacksynth/evalia/pkgs/container/evalia)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+
 **Open-source AI-native platform for learning, spaced practice, and exams.**
 
-[简体中文](./README.zh-CN.md) · [Architecture](./ARCHITECTURE.md) · [Design System](./DESIGN.md)
+[简体中文](./README.zh-CN.md) · [Architecture](./ARCHITECTURE.md) · [Design System](./DESIGN.md) · [Changelog](./CHANGELOG.md)
 
 ![Evalia Tri-Pane Study Workspace](./docs/images/en/study-workspace.png)
 
@@ -34,13 +39,37 @@ Modern studying is fragmented across PDF readers, note apps, flashcard decks, an
 
 ## Quick Start (Docker Compose)
 
+### Option A: Prebuilt Multi-Arch Image (GHCR — Fastest)
+
+```bash
+cp .env.example .env
+# Edit BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+### Option B: Build from Source
+
 ```bash
 cp .env.example .env
 # Edit BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env
 docker compose up -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The first registered user automatically becomes the administrator. For zero-friction personal local use, set `EVALIA_AUTH_MODE=local_single_user` in `.env` (do not expose publicly).
+Database migrations run automatically on container startup (`EVALIA_AUTO_MIGRATE=true`). Open [http://localhost:3000](http://localhost:3000). The first registered user automatically becomes the administrator. For zero-friction personal local use, set `EVALIA_AUTH_MODE=local_single_user` in `.env` (do not expose publicly).
+
+## Release Artifacts
+
+Every tagged release (`v*.*.*`) automatically publishes:
+- **Multi-arch Container Image** (`linux/amd64`, `linux/arm64`): `ghcr.io/hacksynth/evalia:latest` (with SBOM & provenance attestations)
+- **Standalone Node.js Bundle**: `evalia-v<version>-standalone.tar.gz` (includes Next.js standalone server, PWA assets, Drizzle SQL migrations, and `start.sh`)
+- **Community Templates Catalog**: `evalia-v<version>-templates.json`
+- **Checksums**: `SHA256SUMS.txt`
+
+To package release artifacts locally:
+
+```bash
+pnpm build && pnpm release:artifacts
+```
 
 ## Local Development
 
@@ -70,10 +99,13 @@ evalia/
 └── packages/parsers/     # Pluggable DocumentParser interface & MD/TXT/URL/PDF parsers
 ```
 
-## Documentation
+## Documentation & Community
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture, dual-layer mastery algorithm, PostgreSQL + pgvector schema, AI pipeline & roadmap.
-- [DESIGN.md](./DESIGN.md) — Warm Academic UI design system & CSS component specifications.
+- [DESIGN.md](./DESIGN.md) — Vercel Geist UI design system & CSS component specifications.
+- [CHANGELOG.md](./CHANGELOG.md) — Release history and version notes.
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Local development workflow and PR checklist.
+- [SECURITY.md](./SECURITY.md) — Vulnerability disclosure and self-hosting hardening checklist.
 
 ## License
 

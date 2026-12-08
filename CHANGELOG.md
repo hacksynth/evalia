@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to **Evalia** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.3.0] - 2026-12-08
+
+### Added
+- **Computerized Adaptive Testing (CAT) Diagnostic Mode**:
+  - 2PL IRT Bayesian EAP ability estimation ($\theta$, $SE$) and maximum Fisher information item selection (`packages/core/src/cat.ts`).
+  - Interactive CAT Focus Stage (`/exams/cat/[sessionId]`) with live $\theta \pm SE$ convergence trajectory SVG chart, per-concept baseline calibration, and automatic mistake sync to FSRS.
+- **Read-Only Subject/Deck Sharing & Community Templates**:
+  - Privacy-safe `evalia.template.v1` sanitizer and 4 curated built-in starter templates (`packages/core/src/templates.ts`).
+  - Public unauthenticated read-only share showcase & 1-click clone (`/share/[slug]`) and Community Templates Hub (`/templates`) supporting built-in templates, instance shares, `.json` upload, and SSRF-guarded remote URL import.
+- **Mobile PWA & Offline Flashcard Sync**:
+  - Web App Manifest (`/manifest.webmanifest`), vector icons, Service Worker (`/sw.js`), and `/offline` fallback page.
+  - IndexedDB offline practice queue caching, touch swipe gestures, mobile bottom navigation bar, and idempotent batch FSRS replay (`/api/practice/sync` with `client_review_id`).
+- **Enterprise / Campus OIDC SSO**:
+  - Dynamic Better Auth `genericOAuth` integration supporting both environment variables (`EVALIA_OIDC_*`) and zero-restart Admin Settings UI configuration (`sso_providers`) for Keycloak, Microsoft Entra ID, Okta, Auth0, Authentik, Casdoor, and generic OIDC discovery with PKCE (S256) and email domain allowlists.
+- **Repository & Build Artifacts**:
+  - GitHub Actions CI, multi-arch GHCR container publishing (`linux/amd64`, `linux/arm64`), standalone release tarballs, community template catalog exports, SHA-256 checksums, and automatic Drizzle DB migration on container startup (`EVALIA_AUTO_MIGRATE=true`).
+
+## [0.2.0] - 2026-12-08
+
+### Added
+- **OAuth Login**: GitHub and Google OAuth via Better Auth `socialProviders`.
+- **Object Storage Adapter**: Zero-dependency AWS SigV4 `S3StorageAdapter` supporting S3, Cloudflare R2, and MinIO alongside `LocalStorageAdapter`.
+- **Advanced Document Parsers**: `MultimodalVisionPdfParser` (for scanned PDFs, complex LaTeX formulas, and images) and `ExternalHttpParser` (Docling, MinerU, and generic HTTP parsers).
+- **Data Interoperability**: Anki `.apkg`, Markdown, and JSON question bank import/export, plus full-subject backup and restore.
+- **Learning Analytics**: 30-day FSRS forgetting curve projection, 12-week review activity heatmap, 14-day review load forecast, and historical exam score trends (`/analytics`).
+
+## [0.1.0] - 2026-12-08
+
+### Added
+- Initial monorepo architecture (`apps/web`, `packages/{db,core,ai,parsers}`) with PostgreSQL 17 + `pgvector` and Vercel Geist design system (light/dark, EN & zh-CN).
+- End-to-end Learn (`Knowledge Concept Tree`, Hybrid RAG structured lessons, Context AI Tutor), Spaced Practice (`ts-fsrs`, 5 question formats, AI Concept Variants, Rubric short-answer feedback), and Exams (blueprint assembly, timed exam room, Rubric AI grading, Knowledge Tree diagnostics, automatic FSRS mistake feedback).

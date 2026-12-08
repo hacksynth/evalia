@@ -1,0 +1,47 @@
+# Prebuilt GHCR deployment — zero local build required!
+# Usage:
+#   cp .env.example .env
+#   docker compose -f docker-compose.ghcr.yml up -d
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: evalia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evalia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evalia}
+      POSTGRES_DB: ${POSTGRES_DB:-evalia}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - evalia_pgdata:/var/lib/postgresql/data
+      - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-evalia} -d ${POSTGRES_DB:-evalia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evalia:
+    image: ghcr.io/hacksynth/evalia:${EVALIA_IMAGE_TAG:-latest}
+    container_name: evalia-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-evalia}:${POSTGRES_PASSWORD:-evalia}@postgres:5432/${POSTGRES_DB:-evalia}
+      EVALIA_AUTO_MIGRATE: ${EVALIA_AUTO_MIGRATE:-true}
+      EVALIA_STORAGE_DIR: /data/uploads
+    volumes:
+      - evalia_uploads:/data/uploads
+
+volumes:
+  evalia_pgdata:
+  evalia_uploads:
