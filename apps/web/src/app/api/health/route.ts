@@ -1,27 +1,41 @@
 import { checkDatabaseHealth } from "@evalia/db";
 import { NextResponse } from "next/server";
-import { getAuthMode, getEnabledOAuthProviders } from "@/server/auth";
+import { getAuthMode, getCurrentUser, getEnabledOAuthProviders } from "@/server/auth";
 import { getEnabledSsoLoginButtons } from "@/server/oidc";
 import { getStorageRuntimeInfo } from "@/server/storage";
 
 export const dynamic = "force-dynamic";
 
+const APP_VERSION = process.env.EVALIA_APP_VERSION ?? "dev";
+
+/**
+ * Public liveness/readiness probe. Anonymous callers only get status + version;
+ * deployment details (auth providers, storage, DB diagnostics) are admin-only.
+ */
 export async function GET() {
   const dbHealth = await checkDatabaseHealth();
   const status = dbHealth.ok ? 200 : 503;
-  const ssoProviders = await getEnabledSsoLoginButtons();
+  const base = {
+    status: dbHealth.ok ? "ok" : "degraded",
+    service: "evalia",
+    version: APP_VERSION,
+    timestamp: new Date().toISOString(),
+  };
 
+  const user = dbHealth.ok && getAuthMode() === "standard" ? await getCurrentUser() : null;
+  if (user?.role !== "admin") {
+    return NextResponse.json(base, { status });
+  }
+
+  const ssoProviders = await getEnabledSsoLoginButtons();
   return NextResponse.json(
     {
-      status: dbHealth.ok ? "ok" : "degraded",
-      service: "evalia",
-      version: "0.3.0",
+      ...base,
       authMode: getAuthMode(),
       oauthProviders: getEnabledOAuthProviders(),
       ssoProviders: ssoProviders.map((p) => p.providerId),
       storage: getStorageRuntimeInfo(),
       database: dbHealth,
-      timestamp: new Date().toISOString(),
     },
     { status },
   );

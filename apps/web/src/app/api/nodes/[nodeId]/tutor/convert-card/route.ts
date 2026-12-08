@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AiModelNotConfiguredError, getUserChatModel } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 const convertSchema = z.object({
   excerpt: z.string().trim().min(1).max(3000),
@@ -20,6 +21,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { nodeId } = await context.params;
 
   const [owned] = await db

@@ -49,8 +49,8 @@ export NODE_ENV=production
 export PORT="\${PORT:-3000}"
 export HOSTNAME="\${HOSTNAME:-0.0.0.0}"
 export EVALIA_AUTO_MIGRATE="\${EVALIA_AUTO_MIGRATE:-true}"
-export EVALIA_MIGRATIONS_DIR="\$(cd "\$(dirname "\$0")" && pwd)/packages/db/drizzle"
-exec node "\$(cd "\$(dirname "\$0")" && pwd)/apps/web/server.js"
+export EVALIA_MIGRATIONS_DIR="$(cd "$(dirname "$0")" && pwd)/packages/db/drizzle"
+exec node "$(cd "$(dirname "$0")" && pwd)/apps/web/server.js"
 `;
 writeFileSync(path.join(stageDir, "start.sh"), startScript, { mode: 0o755 });
 

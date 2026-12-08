@@ -81,7 +81,7 @@ export function computeConceptMastery(input: ConceptMasteryInput): ConceptMaster
         0,
         (now.getTime() - sample.submittedAt.getTime()) / (1000 * 60 * 60 * 24),
       );
-      const w = Math.pow(0.5, ageDays / EXAM_HALF_LIFE_DAYS);
+      const w = 0.5 ** (ageDays / EXAM_HALF_LIFE_DAYS);
       weightedSum += w * ratio;
       weightTotal += w;
       if (sample.submittedAt.getTime() >= latestTime) {

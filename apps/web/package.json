@@ -1,6 +1,6 @@
 {
   "name": "@evalia/web",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -26,6 +26,7 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "undici": "^7.30.5",
     "zod": "^3.24.4"
   },
   "devDependencies": {

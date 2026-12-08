@@ -115,7 +115,7 @@ export async function produceAdaptiveCatQuestion(params: {
   // Otherwise generate a freshly calibrated adaptive item with AI
   const diffLabel = difficultyBToLabel(targetDifficultyB);
   try {
-    let model;
+    let model: Awaited<ReturnType<typeof getUserChatModel>>["model"];
     try {
       model = (await getUserChatModel(userId, "fast")).model;
     } catch {

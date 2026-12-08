@@ -146,7 +146,7 @@ export async function PATCH(request: Request) {
   } else if (parsed.data.discoveryUrl) {
     updates.discoveryUrl = buildOidcDiscoveryUrl(parsed.data.discoveryUrl);
   }
-  if (parsed.data.clientSecret && parsed.data.clientSecret.trim()) {
+  if (parsed.data.clientSecret?.trim()) {
     updates.clientSecretEncrypted = encryptSecret(parsed.data.clientSecret.trim());
   }
 

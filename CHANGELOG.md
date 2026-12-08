@@ -4,6 +4,28 @@ All notable changes to **Evalia** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Remote URL fetches (web import, template URL import) now follow redirects manually and re-validate every hop, and re-check resolved addresses at socket-connect time to block DNS rebinding. The private-address blocklist now covers CGNAT, documentation/benchmark ranges, multicast, reserved, NAT64, 6to4 and every IPv4-mapped IPv6 form. Remote template bodies are size-limited while streaming.
+- Production startup refuses missing, placeholder or short `BETTER_AUTH_SECRET` / `EVALIA_ENCRYPTION_KEY` (bypass for throwaway trials: `EVALIA_ALLOW_INSECURE_SECRETS=true`).
+- SSO accounts are only treated as email-verified when the IdP sends `email_verified: true`.
+- New `EVALIA_ADMIN_EMAIL` allowlist: when set, only listed emails become admin and other sign-ups are refused until an admin exists, so a fresh public instance can't be claimed by the first visitor.
+- Per-user rate limit on AI-backed endpoints (`EVALIA_AI_RATE_LIMIT_PER_MINUTE`, default 30).
+- `/api/health` only returns status and version to non-admins.
+- Docker Compose publishes Postgres on `127.0.0.1` by default (`POSTGRES_BIND`).
+- `local_single_user` mode logs a prominent warning at startup.
+
+### Fixed
+- CI/Release: upgrade `actions/checkout` to v6, which supports this repository's SHA-256 object format (v4 failed every run at checkout).
+- Release: `latest` image tag is no longer moved by prerelease tags.
+- Auto-migration failures now stop the server instead of serving on an unmigrated schema; concurrent replicas serialize migrations with a Postgres advisory lock.
+- Workspace package versions aligned to 0.3.0; `/api/health` reports the root package version.
+
+### Added
+- Biome linting (`pnpm lint`) in CI.
+- Unit tests for SSRF guards, secret validation and rate limiting.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

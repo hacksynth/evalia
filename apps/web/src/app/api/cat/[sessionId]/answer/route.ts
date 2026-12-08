@@ -16,6 +16,7 @@ import {
   produceAdaptiveCatQuestion,
   sanitizeUnansweredCatPrompt,
 } from "@/server/cat-service";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 const answerSchema = z.object({
   responseId: z.string().uuid(),
@@ -28,6 +29,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { sessionId } = await context.params;
 
   const body = await request.json().catch(() => null);

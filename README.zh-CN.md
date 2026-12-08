@@ -43,7 +43,8 @@
 
 ```bash
 cp .env.example .env
-# 建议先修改 .env 中的 BETTER_AUTH_SECRET 与 EVALIA_ENCRYPTION_KEY
+# 请先在 .env 中设置 BETTER_AUTH_SECRET 与 EVALIA_ENCRYPTION_KEY（openssl rand -hex 32）；
+# 生产模式下仍使用占位密钥将拒绝启动
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
@@ -51,7 +52,8 @@ docker compose -f docker-compose.ghcr.yml up -d
 
 ```bash
 cp .env.example .env
-# 建议先修改 .env 中的 BETTER_AUTH_SECRET 与 EVALIA_ENCRYPTION_KEY
+# 请先在 .env 中设置 BETTER_AUTH_SECRET 与 EVALIA_ENCRYPTION_KEY（openssl rand -hex 32）；
+# 生产模式下仍使用占位密钥将拒绝启动
 docker compose up -d
 ```
 

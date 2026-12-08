@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { parseSourceDocument, type PdfParserMode } from "@/server/parser-config";
 import { embedTextsForUser } from "@/server/rag";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 import { deleteUploadedFile, saveUploadedFile } from "@/server/storage";
 
 function inferSourceType(
@@ -50,6 +51,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { id: subjectId } = await context.params;
 
   const [subject] = await db

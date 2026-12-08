@@ -26,6 +26,7 @@ import { NextResponse } from "next/server";
 import { getUserChatModel } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
 import { recomputeSubjectMastery } from "@/server/mastery-service";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 export async function POST(
   request: Request,
@@ -33,6 +34,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { examId } = await context.params;
 
   const [row] = await db
@@ -84,7 +87,7 @@ export async function POST(
 
   for (const q of questions) {
     const answerValue =
-      body.answers && Object.prototype.hasOwnProperty.call(body.answers, q.id)
+      body.answers && Object.hasOwn(body.answers, q.id)
         ? body.answers[q.id]
         : q.userAnswer;
 

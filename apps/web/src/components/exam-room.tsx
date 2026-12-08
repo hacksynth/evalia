@@ -91,7 +91,7 @@ export function ExamRoom({ examId }: { examId: string }) {
 
   // Countdown timer when in_progress
   useEffect(() => {
-    if (!exam || exam.status !== "in_progress" || !exam.expiresAt) {
+    if (exam?.status !== "in_progress" || !exam.expiresAt) {
       setRemainingSec(null);
       return;
     }

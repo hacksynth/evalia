@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AiModelNotConfiguredError } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
 import { produceAdaptiveCatQuestion, sanitizeUnansweredCatPrompt } from "@/server/cat-service";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 const createCatSchema = z.object({
   subjectId: z.string().uuid(),
@@ -42,6 +43,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
 
   const body = await request.json().catch(() => null);
   const parsed = createCatSchema.safeParse(body);

@@ -72,7 +72,7 @@ export function computeForgettingCurveForecast(
   for (const card of cards) {
     const dueDay = startOfUtcDay(card.dueAt);
     const diffDays = Math.floor((dueDay.getTime() - todayStart.getTime()) / MS_PER_DAY);
-    const clampedOffset = diffDays <= 0 ? 0 : diffDays;
+    const clampedOffset = Math.max(diffDays, 0);
     if (clampedOffset <= horizonDays) {
       dueByOffset.set(clampedOffset, (dueByOffset.get(clampedOffset) ?? 0) + 1);
     }
@@ -258,7 +258,7 @@ export function computeReviewHeatmap(
   for (const card of cards) {
     const dueDay = startOfUtcDay(card.dueAt);
     const diff = Math.floor((dueDay.getTime() - todayStart.getTime()) / MS_PER_DAY);
-    const bucket = diff <= 0 ? 0 : diff;
+    const bucket = Math.max(diff, 0);
     if (bucket >= 0 && bucket < futureWindowDays) {
       upcomingCounts[bucket] = (upcomingCounts[bucket] ?? 0) + 1;
     }

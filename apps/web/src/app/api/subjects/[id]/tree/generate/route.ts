@@ -10,6 +10,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { AiModelNotConfiguredError, getUserChatModel } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
+import { enforceAiRateLimit } from "@/server/rate-limit";
 
 async function insertTreeNodes(
   subjectId: string,
@@ -50,6 +51,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = enforceAiRateLimit(user.id);
+  if (limited) return limited;
   const { id: subjectId } = await context.params;
 
   const [subject] = await db
