@@ -376,7 +376,19 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
             OUT="dist-android/Evalia-${VERSION}-android.apk"
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            # Tolerate secrets pasted with spaces/CRLF/line wraps, URL-safe alphabet or missing padding.
+            KS_B64=$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \t\r\n' | tr -- '-_' '+/')
+            while [ $(( ${#KS_B64} % 4 )) -ne 0 ]; do KS_B64="${KS_B64}="; done
+            if ! printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore" 2>/dev/null; then
+              echo "::error title=Bad ANDROID_KEYSTORE_BASE64::Secret is not valid base64 after cleanup (length ${#KS_B64}). Re-create it with: base64 -w0 release.keystore"
+              exit 1
+            fi
+            unset KS_B64
+            if ! keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/release.keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD >/dev/null 2>&1 \
+              && ! keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD >/dev/null 2>&1; then
+              echo "::error title=Keystore unreadable::Decoded keystore ($(stat -c%s "$RUNNER_TEMP/release.keystore") bytes) can't be opened with ANDROID_KEYSTORE_PASSWORD."
+              exit 1
+            fi
             KEY_PASS_VAR=ANDROID_KEYSTORE_PASSWORD
             if [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then KEY_PASS_VAR=ANDROID_KEY_PASSWORD; fi
             "$BUILD_TOOLS/apksigner" sign \
