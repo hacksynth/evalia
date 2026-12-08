@@ -1,10 +1,13 @@
 "use client";
 
-import { CheckCircle2, Plus, Trash2, XCircle, Zap } from "lucide-react";
+import { CheckCircle2, HardDrive, Plus, Trash2, XCircle, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useTheme } from "@/components/theme-provider";
+import type { OAuthProviderId } from "@/server/auth";
+import type { PublicParserConfig } from "@/server/parser-config";
+import type { StorageRuntimeInfo } from "@/server/storage";
 
 export interface ProviderSummary {
   id: string;
@@ -28,6 +31,9 @@ interface SettingsClientProps {
   initialRoutes: RoleRouteSummary[];
   isAdmin: boolean;
   initialAllowSignup: boolean;
+  initialParserConfig: PublicParserConfig;
+  storageInfo: StorageRuntimeInfo;
+  oauthProviders: OAuthProviderId[];
 }
 
 export function SettingsClient({
@@ -35,6 +41,9 @@ export function SettingsClient({
   initialRoutes,
   isAdmin,
   initialAllowSignup,
+  initialParserConfig,
+  storageInfo,
+  oauthProviders,
 }: SettingsClientProps) {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
@@ -87,6 +96,26 @@ export function SettingsClient({
 
   const [allowSignup, setAllowSignup] = useState(initialAllowSignup);
   const [savingAdmin, setSavingAdmin] = useState(false);
+
+  // Advanced Document Parsers (v0.2)
+  const [parserCfg, setParserCfg] = useState<PublicParserConfig>(initialParserConfig);
+  const [externalApiKeyInput, setExternalApiKeyInput] = useState("");
+  const [savingParsers, setSavingParsers] = useState(false);
+  const [parserSaveMsg, setParserSaveMsg] = useState<string | null>(null);
+  const [testingParser, setTestingParser] = useState(false);
+  const [parserTestResult, setParserTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    latencyMs: number;
+  } | null>(null);
+
+  // Storage health test (v0.2)
+  const [testingStorage, setTestingStorage] = useState(false);
+  const [storageTestResult, setStorageTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    latencyMs: number;
+  } | null>(null);
 
   async function handleAddProvider(e: React.FormEvent) {
     e.preventDefault();
@@ -202,6 +231,74 @@ export function SettingsClient({
       });
     } finally {
       setSavingAdmin(false);
+    }
+  }
+
+  async function handleSaveParsers(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingParsers(true);
+    setParserSaveMsg(null);
+    try {
+      const res = await fetch("/api/settings/parsers", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          defaultPdfParser: parserCfg.defaultPdfParser,
+          externalPreset: parserCfg.externalPreset,
+          externalEndpoint: parserCfg.externalEndpoint,
+          externalApiKey: externalApiKeyInput.trim() || undefined,
+          visionMaxPages: parserCfg.visionMaxPages,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setParserSaveMsg(data.error ?? "Failed to save parser settings");
+        return;
+      }
+      setParserCfg(data.config);
+      setExternalApiKeyInput("");
+      setParserSaveMsg(t("savedSuccess"));
+    } finally {
+      setSavingParsers(false);
+    }
+  }
+
+  async function handleTestExternalParser() {
+    if (parserCfg.externalPreset === "none") return;
+    setTestingParser(true);
+    try {
+      const res = await fetch("/api/settings/parsers/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          preset: parserCfg.externalPreset,
+          endpoint: parserCfg.externalEndpoint,
+          apiKey: externalApiKeyInput.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      setParserTestResult({
+        ok: Boolean(data.ok),
+        message: data.message ?? (data.ok ? "OK" : "Error"),
+        latencyMs: data.latencyMs ?? 0,
+      });
+    } finally {
+      setTestingParser(false);
+    }
+  }
+
+  async function handleTestStorage() {
+    setTestingStorage(true);
+    try {
+      const res = await fetch("/api/settings/storage/test", { method: "POST" });
+      const data = await res.json();
+      setStorageTestResult({
+        ok: Boolean(data.ok),
+        message: data.message ?? (data.ok ? "OK" : "Error"),
+        latencyMs: data.latencyMs ?? 0,
+      });
+    } finally {
+      setTestingStorage(false);
     }
   }
 
@@ -546,7 +643,237 @@ export function SettingsClient({
         </div>
       </section>
 
-      {/* 4. Admin Self-Hosting Access Control */}
+      {/* 4. Document Parsers (Vision LLM / Docling / MinerU) */}
+      <section className="feature-card flex flex-col gap-4">
+        <div>
+          <div className="type-mono-eyebrow mb-1">DOCUMENT PARSERS / OCR & LATEX</div>
+          <h2 className="type-heading-md m-0">{t("parsersTitle")}</h2>
+          <p className="mt-1 text-[13px] text-[var(--color-body)]">{t("parsersDesc")}</p>
+        </div>
+
+        <form onSubmit={handleSaveParsers} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+              {t("defaultPdfParserLabel")}
+            </label>
+            <select
+              disabled={!isAdmin}
+              value={parserCfg.defaultPdfParser}
+              onChange={(e) =>
+                setParserCfg((prev) => ({
+                  ...prev,
+                  defaultPdfParser: e.target.value as PublicParserConfig["defaultPdfParser"],
+                }))
+              }
+              className="select"
+            >
+              <option value="auto">Auto (Text PDF → Fallback Vision/External)</option>
+              <option value="builtin-pdf">Built-in Text PDF (unpdf)</option>
+              <option value="vision-pdf">Multimodal Vision LLM (Scanned PDF + LaTeX)</option>
+              <option value="external-http">External HTTP (Docling / MinerU)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+              {t("visionMaxPagesLabel")}
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              disabled={!isAdmin}
+              value={parserCfg.visionMaxPages}
+              onChange={(e) =>
+                setParserCfg((prev) => ({
+                  ...prev,
+                  visionMaxPages: Math.max(1, Math.min(50, Number(e.target.value) || 20)),
+                }))
+              }
+              className="input tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+              {t("externalPresetLabel")}
+            </label>
+            <select
+              disabled={!isAdmin}
+              value={parserCfg.externalPreset}
+              onChange={(e) =>
+                setParserCfg((prev) => ({
+                  ...prev,
+                  externalPreset: e.target.value as PublicParserConfig["externalPreset"],
+                }))
+              }
+              className="select"
+            >
+              <option value="none">None (Built-in / Vision only)</option>
+              <option value="docling">Docling Serve (HTTP)</option>
+              <option value="mineru">MinerU (HTTP)</option>
+              <option value="generic">Generic Markdown/JSON HTTP Parser</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+              {t("externalEndpointLabel")}
+            </label>
+            <input
+              type="url"
+              disabled={!isAdmin || parserCfg.externalPreset === "none"}
+              placeholder={
+                parserCfg.externalPreset === "mineru"
+                  ? "http://mineru:8000"
+                  : "http://docling:5001"
+              }
+              value={parserCfg.externalEndpoint}
+              onChange={(e) =>
+                setParserCfg((prev) => ({ ...prev, externalEndpoint: e.target.value }))
+              }
+              className="input"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
+              {t("externalApiKeyLabel")}
+              {parserCfg.maskedExternalApiKey && (
+                <span className="ml-2 font-mono text-[11px] text-[var(--color-mute)]">
+                  ({parserCfg.maskedExternalApiKey})
+                </span>
+              )}
+            </label>
+            <input
+              type="password"
+              disabled={!isAdmin || parserCfg.externalPreset === "none"}
+              placeholder="Bearer token..."
+              value={externalApiKeyInput}
+              onChange={(e) => setExternalApiKeyInput(e.target.value)}
+              className="input"
+            />
+          </div>
+
+          {parserTestResult && (
+            <div
+              className={`flex items-center gap-1.5 font-mono text-[12px] md:col-span-2 ${
+                parserTestResult.ok
+                  ? "text-[var(--color-link)]"
+                  : "text-[var(--color-error-deep)]"
+              }`}
+            >
+              {parserTestResult.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+              <span>
+                {parserTestResult.message} ({parserTestResult.latencyMs}ms)
+              </span>
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 md:col-span-2">
+              <span className="font-mono text-[12px] text-[var(--color-link)]">
+                {parserSaveMsg ?? ""}
+              </span>
+              <div className="flex items-center gap-2">
+                {parserCfg.externalPreset !== "none" && parserCfg.externalEndpoint && (
+                  <button
+                    type="button"
+                    disabled={testingParser}
+                    onClick={handleTestExternalParser}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <Zap size={13} />
+                    <span>{testingParser ? tCommon("testing") : tCommon("test")}</span>
+                  </button>
+                )}
+                <button type="submit" disabled={savingParsers} className="btn btn-primary btn-sm">
+                  {savingParsers ? tCommon("saving") : t("saveParsers")}
+                </button>
+              </div>
+            </div>
+          )}
+        </form>
+      </section>
+
+      {/* 5. Object Storage & OAuth Status */}
+      <section className="feature-card flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="type-mono-eyebrow mb-1">SELF-HOSTING INFRASTRUCTURE</div>
+            <h2 className="type-heading-md m-0">{t("storageTitle")}</h2>
+            <p className="mt-1 text-[13px] text-[var(--color-body)]">{t("storageDesc")}</p>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              disabled={testingStorage}
+              onClick={handleTestStorage}
+              className="btn btn-secondary btn-sm"
+            >
+              <HardDrive size={13} />
+              <span>{testingStorage ? tCommon("testing") : t("testStorage")}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="rounded-[8px] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3.5">
+            <div className="type-mono-eyebrow mb-1">STORAGE ADAPTER</div>
+            <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--color-ink)]">
+              <span>{storageInfo.driver === "s3" ? "S3 / R2 / MinIO" : "Local Filesystem"}</span>
+              <span
+                className="badge-mastery"
+                data-status={storageInfo.configured ? "mastered" : "at_risk"}
+              >
+                {storageInfo.driver.toUpperCase()}
+              </span>
+            </div>
+            <div className="mt-1 truncate font-mono text-[11px] text-[var(--color-mute)]">
+              {storageInfo.location}
+            </div>
+          </div>
+
+          <div className="rounded-[8px] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3.5">
+            <div className="type-mono-eyebrow mb-1">OAUTH PROVIDERS</div>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {(["github", "google"] as const).map((provider) => {
+                const enabled = oauthProviders.includes(provider);
+                return (
+                  <span
+                    key={provider}
+                    className="badge-mastery"
+                    data-status={enabled ? "mastered" : "unstarted"}
+                  >
+                    <span className="mastery-dot" data-status={enabled ? "mastered" : "unstarted"} />
+                    <span>
+                      {provider === "github" ? "GitHub" : "Google"}:{" "}
+                      {enabled ? "Enabled" : "Not configured"}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {storageTestResult && (
+          <div
+            className={`flex items-center gap-1.5 font-mono text-[12px] ${
+              storageTestResult.ok
+                ? "text-[var(--color-link)]"
+                : "text-[var(--color-error-deep)]"
+            }`}
+          >
+            {storageTestResult.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+            <span>
+              {storageTestResult.message} ({storageTestResult.latencyMs}ms)
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* 6. Admin Self-Hosting Access Control */}
       {isAdmin && (
         <section className="feature-card flex items-center justify-between gap-4">
           <div>

@@ -1,6 +1,7 @@
 import { checkDatabaseHealth } from "@evalia/db";
 import { NextResponse } from "next/server";
-import { getAuthMode } from "@/server/auth";
+import { getAuthMode, getEnabledOAuthProviders } from "@/server/auth";
+import { getStorageRuntimeInfo } from "@/server/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,10 @@ export async function GET() {
     {
       status: dbHealth.ok ? "ok" : "degraded",
       service: "evalia",
-      version: "0.1.0-alpha.1",
+      version: "0.2.0",
       authMode: getAuthMode(),
+      oauthProviders: getEnabledOAuthProviders(),
+      storage: getStorageRuntimeInfo(),
       database: dbHealth,
       timestamp: new Date().toISOString(),
     },

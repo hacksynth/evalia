@@ -7,7 +7,13 @@ import {
   type RoleRouteSummary,
   SettingsClient,
 } from "@/components/settings-client";
-import { getCurrentUser, isSignupAllowed } from "@/server/auth";
+import {
+  getCurrentUser,
+  getEnabledOAuthProviders,
+  isSignupAllowed,
+} from "@/server/auth";
+import { getPublicParserConfig } from "@/server/parser-config";
+import { getStorageRuntimeInfo } from "@/server/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +26,9 @@ export default async function SettingsPage() {
   let initialProviders: ProviderSummary[] = [];
   let initialRoutes: RoleRouteSummary[] = [];
   const allowSignup = await isSignupAllowed();
+  const parserConfig = await getPublicParserConfig();
+  const storageInfo = getStorageRuntimeInfo();
+  const oauthProviders = getEnabledOAuthProviders();
 
   try {
     const rows = await db
@@ -70,6 +79,9 @@ export default async function SettingsPage() {
         initialRoutes={initialRoutes}
         isAdmin={user.role === "admin"}
         initialAllowSignup={allowSignup}
+        initialParserConfig={parserConfig}
+        storageInfo={storageInfo}
+        oauthProviders={oauthProviders}
       />
     </AppShell>
   );

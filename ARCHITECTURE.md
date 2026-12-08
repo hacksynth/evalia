@@ -3,7 +3,7 @@
 > **Evalia** — Open-source AI-native platform for learning, spaced practice, and exams.  
 > 开源的 AI 原生「学、练、考」一体化平台。
 
-- **Status**: v0.1 Implemented (Phase 1 + v0.1 Narrow Closed Loop Complete)
+- **Status**: v0.2 Implemented (Phase 1 + v0.1 Closed Loop + v0.2 Self-Hosting, Advanced Parsers, Interop & Analytics Complete)
 - **License**: Apache-2.0
 - **Repository**: `git@github.com:hacksynth/evalia.git`
 
@@ -566,12 +566,12 @@ export interface DocumentParser {
 | **考试与诊断闭环** | `GET/POST /api/exams`, `GET/DELETE /api/exams/[examId]`, `POST /api/exams/[examId]/{start,submit}`, `PATCH /api/exams/[examId]/answers` | 蓝图组卷、考中隐藏答案与草稿自动保存、客观即判 + Rubric AI 主观阅卷、知识树诊断报告与错题自动同步回 FSRS |
 | **认证与系统设置** | `/api/auth/[...all]`, `/api/health`, `/api/locale`, `/api/settings/{providers,providers/test,routes,system}` | Better Auth、单人本地模式、BYOK 厂商 AES-256-GCM 加密管理、连通性测试与管理员注册开关 |
 
-### v0.2：高阶能力与自托管打磨
-- [ ] GitHub / Google OAuth 登录。
-- [ ] S3 / Cloudflare R2 / MinIO 对象存储适配器。
-- [ ] 可插拔高级文档解析：多模态视觉 LLM 解析扫描 PDF/复杂公式、外部 `Docling` / `MinerU` HTTP 插件。
-- [ ] 数据互通：Anki `.apkg` / Markdown / JSON 题库导入导出、整科数据备份迁移。
-- [ ] 学习统计面板：遗忘曲线预测、复习负载热力图、历史模考趋势。
+### v0.2：高阶能力与自托管打磨（已完成 ✅）
+- [x] GitHub / Google OAuth 登录（Better Auth `socialProviders` + 登录/注册页 OAuth 入口 + 设置页状态展示）。
+- [x] S3 / Cloudflare R2 / MinIO 对象存储适配器（零依赖 AWS SigV4 `S3StorageAdapter` + 本地 `LocalStorageAdapter` 统一抽象与连通性测试）。
+- [x] 可插拔高级文档解析：多模态视觉 LLM 解析扫描 PDF/复杂公式/图片（`MultimodalVisionPdfParser`）、外部 `Docling` / `MinerU` / 通用 HTTP 插件（`ExternalHttpParser`）及设置页配置与测试。
+- [x] 数据互通：Anki `.apkg` / Markdown / JSON 题库导入导出、整科数据完整备份与迁移恢复（`/api/subjects/[id]/{export,import}`, `/api/subjects/restore`）。
+- [x] 学习统计面板：基于 FSRS 的 30 天遗忘曲线预测、12 周复习活跃度热力图 + 未来 14 天负载预测、历史模考得分趋势与概念掌握度分布（`/analytics`, `/api/analytics`）。
 
 ### v0.3+：生态扩展
 - [ ] 自适应诊断测验（CAT）摸底模式。

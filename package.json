@@ -1,6 +1,6 @@
 {
   "name": "evalia",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Open-source AI-native platform for learning, spaced practice, and exams.",
   "license": "Apache-2.0",

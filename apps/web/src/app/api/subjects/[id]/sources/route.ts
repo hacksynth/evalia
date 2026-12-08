@@ -1,14 +1,27 @@
 import { db, sourceChunks, sources, subjects } from "@evalia/db";
-import { chunkParsedSections, defaultParserRegistry } from "@evalia/parsers";
+import { chunkParsedSections } from "@evalia/parsers";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { parseSourceDocument, type PdfParserMode } from "@/server/parser-config";
 import { embedTextsForUser } from "@/server/rag";
 import { deleteUploadedFile, saveUploadedFile } from "@/server/storage";
 
-function inferSourceType(filename: string, mimeType: string): "pdf" | "markdown" | "txt" {
+function inferSourceType(
+  filename: string,
+  mimeType: string,
+): "pdf" | "markdown" | "txt" | "image" {
   const lowerName = filename.toLowerCase();
   if (mimeType === "application/pdf" || lowerName.endsWith(".pdf")) return "pdf";
+  if (
+    mimeType.startsWith("image/") ||
+    lowerName.endsWith(".png") ||
+    lowerName.endsWith(".jpg") ||
+    lowerName.endsWith(".jpeg") ||
+    lowerName.endsWith(".webp")
+  ) {
+    return "image";
+  }
   if (
     mimeType.includes("markdown") ||
     lowerName.endsWith(".md") ||
@@ -19,17 +32,16 @@ function inferSourceType(filename: string, mimeType: string): "pdf" | "markdown"
   return "txt";
 }
 
-function parserIdForType(sourceType: "pdf" | "markdown" | "txt" | "url"): string {
-  switch (sourceType) {
-    case "pdf":
-      return "builtin-pdf";
-    case "markdown":
-      return "builtin-markdown";
-    case "txt":
-      return "builtin-txt";
-    case "url":
-      return "builtin-url";
+function parseRequestedParserMode(raw: unknown): PdfParserMode | undefined {
+  if (
+    raw === "auto" ||
+    raw === "builtin-pdf" ||
+    raw === "vision-pdf" ||
+    raw === "external-http"
+  ) {
+    return raw;
   }
+  return undefined;
 }
 
 export async function POST(
@@ -53,7 +65,7 @@ export async function POST(
   let sourceRecordId: string | null = null;
 
   try {
-    let sourceType: "pdf" | "markdown" | "txt" | "url";
+    let sourceType: "pdf" | "markdown" | "txt" | "url" | "image";
     let title: string;
     let originalFilename: string | null = null;
     let sourceUrl: string | null = null;
@@ -62,6 +74,7 @@ export async function POST(
     let storageKey: string | null = null;
     let contentHash: string | null = null;
     let byteSize: number | null = null;
+    let requestedParserMode: PdfParserMode | undefined;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -72,6 +85,7 @@ export async function POST(
       originalFilename = file.name || "untitled.txt";
       mimeType = file.type || "text/plain";
       sourceType = inferSourceType(originalFilename, mimeType);
+      requestedParserMode = parseRequestedParserMode(formData.get("parserMode"));
       title =
         (typeof formData.get("title") === "string" && String(formData.get("title")).trim()) ||
         originalFilename.replace(/\.[^.]+$/, "");
@@ -82,6 +96,7 @@ export async function POST(
         subjectId,
         originalFilename,
         buffer,
+        contentType: mimeType,
       });
       storageKey = stored.storageKey;
       contentHash = stored.contentHash;
@@ -112,12 +127,6 @@ export async function POST(
       }
     }
 
-    const parserId = parserIdForType(sourceType);
-    const parser = defaultParserRegistry.getById(parserId);
-    if (!parser) {
-      return NextResponse.json({ error: `Parser ${parserId} unavailable` }, { status: 500 });
-    }
-
     const [created] = await db
       .insert(sources)
       .values({
@@ -131,17 +140,22 @@ export async function POST(
         mimeType,
         byteSize,
         contentHash,
-        parserId,
+        parserId: requestedParserMode ?? "auto",
         parseStatus: "processing",
       })
       .returning();
 
     sourceRecordId = created!.id;
 
-    const parsedDoc = await parser.parse({
+    const { parserId, document: parsedDoc } = await parseSourceDocument({
+      userId: user.id,
+      sourceType,
+      requestedParserMode,
       buffer,
       url: sourceUrl ?? undefined,
       filename: originalFilename ?? title,
+      mimeType: mimeType ?? undefined,
+      language: subject.language,
     });
 
     const chunks = chunkParsedSections(parsedDoc.sections, {
@@ -173,6 +187,7 @@ export async function POST(
       .set({
         title: parsedDoc.title?.trim() || title,
         pageCount: parsedDoc.pageCount ?? null,
+        parserId,
         parseStatus: "ready",
         parseError: null,
         updatedAt: new Date(),
@@ -190,6 +205,7 @@ export async function POST(
     return NextResponse.json(
       {
         source: readySource,
+        parserId,
         chunkCount: chunks.length,
         embeddedCount: embeddings.filter(Boolean).length,
       },

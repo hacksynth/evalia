@@ -18,6 +18,7 @@
     "subjects": "Subjects",
     "practice": "Spaced Practice",
     "exams": "Exams",
+    "analytics": "Analytics",
     "settings": "Settings",
     "collapseSidebar": "Toggle sidebar",
     "switchTheme": "Toggle theme",
@@ -37,7 +38,7 @@
     "subjectsEmptyDesc": "Upload PDF/Markdown/TXT/Web sources or define a study goal to build your first Knowledge Concept Tree.",
     "atRiskTitle": "At-Risk Concepts",
     "masteryOverviewTitle": "Mastery Semantics",
-    "phase1Ready": "v0.1 Closed Loop active: Dual-entry subjects, Knowledge Concept Tree, Structured Lessons + AI Tutor, FSRS Variants, and Rubric-Graded Exams.",
+    "phase1Ready": "v0.2 active: OAuth, S3/R2/MinIO storage, Vision PDF & Docling/MinerU parsers, Anki/Markdown/JSON backup interop, and Learning Analytics.",
     "status": {
       "unstarted": "Unstarted",
       "learning": "Learning",
@@ -58,7 +59,10 @@
     "createAccount": "Create account",
     "noAccount": "Don't have an account?",
     "haveAccount": "Already have an account?",
-    "signupDisabled": "Public registration is currently disabled by the administrator."
+    "signupDisabled": "Public registration is currently disabled by the administrator.",
+    "continueWithGitHub": "Continue with GitHub",
+    "continueWithGoogle": "Continue with Google",
+    "orEmail": "or continue with email"
   },
   "settings": {
     "title": "Settings",
@@ -89,6 +93,17 @@
     "languageLabel": "Interface Language",
     "adminTitle": "Self-Hosting Access Control (Admin)",
     "allowSignupLabel": "Allow new user registration",
-    "allowSignupDesc": "Disable this once you have created your personal account on a self-hosted server."
+    "allowSignupDesc": "Disable this once you have created your personal account on a self-hosted server.",
+    "parsersTitle": "Document Parsers (Vision PDF / Docling / MinerU)",
+    "parsersDesc": "Configure default PDF ingestion strategy and optional external Docling or MinerU HTTP parser services.",
+    "defaultPdfParserLabel": "Default PDF Parser",
+    "externalPresetLabel": "External HTTP Parser Preset",
+    "externalEndpointLabel": "External Parser Endpoint URL",
+    "externalApiKeyLabel": "External Parser API Key / Bearer Token (optional)",
+    "visionMaxPagesLabel": "Vision LLM Max Pages per PDF",
+    "saveParsers": "Save Parser Settings",
+    "storageTitle": "Object Storage & OAuth Status",
+    "storageDesc": "Active file storage backend (Local FS or S3 / Cloudflare R2 / MinIO) and configured OAuth identity providers.",
+    "testStorage": "Test Storage"
   }
 }

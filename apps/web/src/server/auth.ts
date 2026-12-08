@@ -6,6 +6,40 @@ import { count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 
 export type EvaliaAuthMode = "standard" | "local_single_user";
+export type OAuthProviderId = "github" | "google";
+
+export function getEnabledOAuthProviders(): OAuthProviderId[] {
+  const enabled: OAuthProviderId[] = [];
+  if (process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim()) {
+    enabled.push("github");
+  }
+  if (process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()) {
+    enabled.push("google");
+  }
+  return enabled;
+}
+
+function buildSocialProviders() {
+  const providers: {
+    github?: { clientId: string; clientSecret: string };
+    google?: { clientId: string; clientSecret: string };
+  } = {};
+
+  if (process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim()) {
+    providers.github = {
+      clientId: process.env.GITHUB_CLIENT_ID.trim(),
+      clientSecret: process.env.GITHUB_CLIENT_SECRET.trim(),
+    };
+  }
+  if (process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()) {
+    providers.google = {
+      clientId: process.env.GOOGLE_CLIENT_ID.trim(),
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET.trim(),
+    };
+  }
+
+  return Object.keys(providers).length > 0 ? providers : undefined;
+}
 
 export interface EvaliaSessionUser {
   id: string;
@@ -54,6 +88,7 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
   },
+  socialProviders: buildSocialProviders(),
   user: {
     additionalFields: {
       role: {

@@ -45,7 +45,7 @@ export const aiProviderTypeEnum = pgEnum("ai_provider_type", [
 
 export const aiRoleEnum = pgEnum("ai_role", ["reasoning", "fast", "embedding"]);
 
-export const sourceTypeEnum = pgEnum("source_type", ["pdf", "markdown", "txt", "url"]);
+export const sourceTypeEnum = pgEnum("source_type", ["pdf", "markdown", "txt", "url", "image"]);
 export const parseStatusEnum = pgEnum("parse_status", [
   "pending",
   "processing",
@@ -78,6 +78,7 @@ export const practiceOriginEnum = pgEnum("practice_origin", [
   "tutor_converted",
   "exam_mistake",
   "manual",
+  "imported",
 ]);
 
 export const reviewModeEnum = pgEnum("review_mode", ["exact", "variant", "exam_sync"]);

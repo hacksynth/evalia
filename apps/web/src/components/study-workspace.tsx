@@ -3,9 +3,12 @@
 import type { SourceCitation } from "@evalia/db";
 import {
   ArrowLeft,
+  ArrowUpDown,
+  BarChart3,
   BookOpen,
   CalendarClock,
   Check,
+  Download,
   Edit3,
   FileCheck2,
   FileText,
@@ -43,8 +46,9 @@ export interface StudyNode {
 
 export interface StudySource {
   id: string;
-  sourceType: "pdf" | "markdown" | "txt" | "url";
+  sourceType: "pdf" | "markdown" | "txt" | "url" | "image";
   title: string;
+  parserId?: string | null;
   parseStatus: "pending" | "processing" | "ready" | "failed";
   parseError: string | null;
   pageCount: number | null;
@@ -125,7 +129,15 @@ export function StudyWorkspace({
 
   // Source ingestion
   const [urlInput, setUrlInput] = useState("");
+  const [parserMode, setParserMode] = useState<
+    "auto" | "builtin-pdf" | "vision-pdf" | "external-http"
+  >("auto");
   const [uploadingSource, setUploadingSource] = useState(false);
+
+  // Data Interop modal (Anki / Markdown / JSON / Full Subject Backup)
+  const [interopOpen, setInteropOpen] = useState(false);
+  const [importingBank, setImportingBank] = useState(false);
+  const [importIntoSelectedNode, setImportIntoSelectedNode] = useState(false);
 
   // Lesson operations
   const [generatingLesson, setGeneratingLesson] = useState(false);
@@ -249,6 +261,7 @@ export function StudyWorkspace({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("parserMode", parserMode);
       const res = await fetch(`/api/subjects/${subject.id}/sources`, {
         method: "POST",
         body: formData,
@@ -261,11 +274,49 @@ export function StudyWorkspace({
       setSources((prev) => [data.source, ...prev]);
       notify(
         isZh
-          ? `已解析 ${data.source.title}（${data.chunkCount} 切片，${data.embeddedCount} 向量化）`
-          : `Parsed ${data.source.title} (${data.chunkCount} chunks, ${data.embeddedCount} embedded)`,
+          ? `已使用 ${data.parserId ?? "parser"} 解析 ${data.source.title}（${data.chunkCount} 切片，${data.embeddedCount} 向量化）`
+          : `Parsed ${data.source.title} via ${data.parserId ?? "parser"} (${data.chunkCount} chunks, ${data.embeddedCount} embedded)`,
       );
     } finally {
       setUploadingSource(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleImportQuestionBank(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingBank(true);
+    setFeedbackBanner(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (importIntoSelectedNode && selectedNodeId) {
+        formData.append("conceptNodeId", selectedNodeId);
+      }
+      const res = await fetch(`/api/subjects/${subject.id}/import`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error ?? "Import failed", "error");
+        return;
+      }
+      if (Array.isArray(data.nodes)) {
+        setNodes(data.nodes);
+        if (!selectedNodeId && data.nodes.length > 0) {
+          setSelectedNodeId(data.nodes[0].id);
+        }
+      }
+      setInteropOpen(false);
+      notify(
+        isZh
+          ? `已从 ${String(data.format ?? "").toUpperCase()} 导入 ${data.importedItems} 道练习卡（新建 ${data.createdNodes} 个知识节点）`
+          : `Imported ${data.importedItems} cards from ${String(data.format ?? "").toUpperCase()} (${data.createdNodes} new nodes)`,
+      );
+    } finally {
+      setImportingBank(false);
       e.target.value = "";
     }
   }
@@ -468,6 +519,21 @@ export function StudyWorkspace({
             <FileCheck2 size={14} />
             <span>{isZh ? "模拟考试" : "Exams"}</span>
           </Link>
+          <Link
+            href={`/analytics?subjectId=${subject.id}`}
+            className="btn btn-secondary btn-sm no-underline"
+          >
+            <BarChart3 size={14} />
+            <span>{isZh ? "统计" : "Analytics"}</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setInteropOpen((v) => !v)}
+            className="btn btn-secondary btn-sm"
+          >
+            <ArrowUpDown size={14} />
+            <span>{isZh ? "导入/导出" : "Import/Export"}</span>
+          </button>
           <button
             type="button"
             onClick={() => setTutorOpen((v) => !v)}
@@ -496,6 +562,109 @@ export function StudyWorkspace({
           >
             <X size={13} />
           </button>
+        </div>
+      )}
+
+      {interopOpen && (
+        <div className="border-b border-[var(--color-hairline)] bg-[var(--color-canvas-elevated)] px-5 py-4">
+          <div className="mx-auto flex max-w-[1160px] flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="type-mono-eyebrow">DATA INTEROPERABILITY & BACKUP</div>
+                <div className="text-[14px] font-semibold text-[var(--color-ink)]">
+                  {isZh
+                    ? "题库导入导出（Anki .apkg / Markdown / JSON）与整科备份迁移"
+                    : "Export / Import (Anki .apkg, Markdown, JSON) & Full Subject Backup"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInteropOpen(false)}
+                className="btn btn-ghost !h-7 !w-7 !p-0"
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="rounded-[8px] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3.5">
+                <div className="type-mono-eyebrow mb-2">{isZh ? "导出数据" : "EXPORT"}</div>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={`/api/subjects/${subject.id}/export?format=apkg`}
+                    className="btn btn-secondary btn-sm no-underline"
+                  >
+                    <Download size={13} />
+                    <span>Anki (.apkg)</span>
+                  </a>
+                  <a
+                    href={`/api/subjects/${subject.id}/export?format=markdown`}
+                    className="btn btn-secondary btn-sm no-underline"
+                  >
+                    <Download size={13} />
+                    <span>Markdown (.md)</span>
+                  </a>
+                  <a
+                    href={`/api/subjects/${subject.id}/export?format=qbank-json`}
+                    className="btn btn-secondary btn-sm no-underline"
+                  >
+                    <Download size={13} />
+                    <span>{isZh ? "题库 JSON" : "QBank (.json)"}</span>
+                  </a>
+                  <a
+                    href={`/api/subjects/${subject.id}/export?format=backup-json`}
+                    className="btn btn-primary btn-sm no-underline"
+                  >
+                    <Download size={13} />
+                    <span>{isZh ? "整科完整备份 (.json)" : "Full Backup (.json)"}</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="rounded-[8px] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3.5">
+                <div className="type-mono-eyebrow mb-2">
+                  {isZh ? "导入题库（.apkg / .md / .json / .txt）" : "IMPORT DECK OR QUESTION BANK"}
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="btn btn-primary btn-sm cursor-pointer">
+                    <Upload size={13} />
+                    <span>
+                      {importingBank
+                        ? isZh
+                          ? "导入中..."
+                          : "Importing..."
+                        : isZh
+                          ? "选择文件导入"
+                          : "Choose File to Import"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".apkg,.json,.md,.markdown,.txt"
+                      disabled={importingBank}
+                      onChange={handleImportQuestionBank}
+                      className="hidden"
+                    />
+                  </label>
+                  {selectedNode && (
+                    <label className="flex items-center gap-1.5 text-[12px] text-[var(--color-body)]">
+                      <input
+                        type="checkbox"
+                        checked={importIntoSelectedNode}
+                        onChange={(e) => setImportIntoSelectedNode(e.target.checked)}
+                        className="accent-[var(--color-primary)]"
+                      />
+                      <span>
+                        {isZh
+                          ? `全部导入到当前节点「${selectedNode.title}」`
+                          : `Import all into "${selectedNode.title}"`}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -599,6 +768,38 @@ export function StudyWorkspace({
             </div>
           ) : (
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
+              <div>
+                <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--color-mute)]">
+                  {isZh ? "PDF / 图片解析引擎" : "PDF / IMAGE PARSER"}
+                </label>
+                <select
+                  value={parserMode}
+                  onChange={(e) =>
+                    setParserMode(
+                      e.target.value as
+                        | "auto"
+                        | "builtin-pdf"
+                        | "vision-pdf"
+                        | "external-http",
+                    )
+                  }
+                  className="select !h-[30px] text-[12px]"
+                >
+                  <option value="auto">
+                    {isZh ? "自动（文本优先 / 扫描回退）" : "Auto (Text + Fallback)"}
+                  </option>
+                  <option value="builtin-pdf">
+                    {isZh ? "内置文本 PDF (unpdf)" : "Standard Text PDF"}
+                  </option>
+                  <option value="vision-pdf">
+                    {isZh ? "视觉 LLM (扫描件 + LaTeX)" : "Vision LLM (OCR + LaTeX)"}
+                  </option>
+                  <option value="external-http">
+                    {isZh ? "外部插件 (Docling / MinerU)" : "External (Docling / MinerU)"}
+                  </option>
+                </select>
+              </div>
+
               <label className="btn btn-primary btn-sm w-full cursor-pointer">
                 <Upload size={13} />
                 <span>
@@ -607,12 +808,12 @@ export function StudyWorkspace({
                       ? "解析中..."
                       : "Parsing..."
                     : isZh
-                      ? "上传 PDF / MD / TXT"
-                      : "Upload PDF / MD / TXT"}
+                      ? "上传 PDF / 图片 / MD / TXT"
+                      : "Upload PDF / Image / MD / TXT"}
                 </span>
                 <input
                   type="file"
-                  accept=".pdf,.md,.mdx,.txt,application/pdf,text/markdown,text/plain"
+                  accept=".pdf,.md,.mdx,.txt,.png,.jpg,.jpeg,.webp,application/pdf,text/markdown,text/plain,image/png,image/jpeg,image/webp"
                   onChange={handleUploadFile}
                   disabled={uploadingSource}
                   className="hidden"
@@ -654,8 +855,9 @@ export function StudyWorkspace({
                           <FileText size={12} className="shrink-0" />
                           <span className="truncate">{src.title}</span>
                         </div>
-                        <div className="mt-1 flex items-center gap-2 font-mono text-[11px] text-[var(--color-mute)]">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--color-mute)]">
                           <span>{src.sourceType}</span>
+                          {src.parserId ? <span>{src.parserId}</span> : null}
                           {src.pageCount ? <span>{src.pageCount}p</span> : null}
                           <span>{src.parseStatus}</span>
                         </div>

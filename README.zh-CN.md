@@ -10,11 +10,12 @@
 
 传统学习流被割裂在阅读器、笔记软件、Anki 闪卡与刷题网站之间。**Evalia** 以一棵带原文溯源的 **知识概念树（Knowledge Concept Tree）** 为统一锚点，将「学、练、考」串成遗忘感知的完整闭环：
 
-- **双入口知识建模**：支持上传自有资料（`PDF` / `Markdown` / `TXT` / `网页 URL`，保留页码与段落溯源），也支持直接输入学习或备考目标由 AI 生成知识大纲。
+- **双入口知识建模与高级解析**：支持上传 `PDF` / 图片 / `Markdown` / `TXT` / `网页 URL`，内置文本解析外还支持 **多模态视觉 LLM**（扫描 PDF / 复杂 LaTeX 公式）与外部 **Docling / MinerU** HTTP 插件；也支持直接输入学习或备考目标由 AI 生成知识大纲。
 - **学（Learn）**：节点级结构化精讲（支持 Markdown / KaTeX 公式 / 代码高亮 / Mermaid）+ 上下文 AI 导师（划词追问、费曼复述检验、薄弱点一键转为练习卡）。
 - **练（Spaced Practice）**：基于 `ts-fsrs` 的间隔重复调度，覆盖闪卡、单/多选、填空与简答，支持 **AI 同知识点动态变式重出**防机械背诵，以及简答题 Rubric 要点批改。
 - **考（Exams）**：AI 蓝图组卷、限时无干扰模考、客观即判 + 主观题 Rubric 结构化 AI 阅卷、分知识点诊断报告，并自动将错题/薄弱点回流至 FSRS 复习队列。
-- **极简自托管**：默认仅需 `Docker Compose` 2 个容器（`evalia` + `pgvector/pgvector:pg17`），无 Redis 与额外向量库运维负担。
+- **极简自托管与灵活扩展**：默认仅需 `Docker Compose` 2 个容器（`evalia` + `pgvector/pgvector:pg17`），可选启用 GitHub / Google OAuth 登录及 S3 / Cloudflare R2 / MinIO 对象存储。
+- **数据互通与学习统计**：支持 Anki `.apkg` / Markdown / JSON 题库导入导出、整科数据备份与迁移恢复，并提供 30 天遗忘曲线预测、复习负载热力图与历史模考趋势面板。
 - **BYOK 多厂商分角色路由**：原生支持 OpenAI、Anthropic、Google Gemini、OpenAI 兼容网关（DeepSeek / OpenRouter）及本地 Ollama，可为 `reasoning` / `fast` / `embedding` 分别指定模型。
 
 ## 快速自托管（Docker Compose）

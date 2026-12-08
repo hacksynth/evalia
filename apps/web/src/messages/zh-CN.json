@@ -18,6 +18,7 @@
     "subjects": "科目空间",
     "practice": "间隔练习",
     "exams": "模拟考试",
+    "analytics": "学习统计",
     "settings": "系统设置",
     "collapseSidebar": "折叠/展开侧栏",
     "switchTheme": "切换浅/深色主题",
@@ -37,7 +38,7 @@
     "subjectsEmptyDesc": "支持上传 PDF / Markdown / TXT / 网页 URL，或输入学习目标自动构建带原文溯源的知识概念树。",
     "atRiskTitle": "遗忘与薄弱预警节点",
     "masteryOverviewTitle": "掌握度语义色标",
-    "phase1Ready": "v0.1 窄闭环已就绪：资料/目标双入口建科、知识概念树、结构化精讲 + 上下文 AI 导师、FSRS 变式练习与 Rubric 模考闭环。",
+    "phase1Ready": "v0.2 已就绪：支持 GitHub/Google OAuth、S3/R2/MinIO 存储、视觉 LLM 与 Docling/MinerU 解析、Anki/Markdown/JSON 数据互通及学习统计面板。",
     "status": {
       "unstarted": "未开始",
       "learning": "学习中",
@@ -58,7 +59,10 @@
     "createAccount": "注册账号",
     "noAccount": "还没有账号？",
     "haveAccount": "已有账号？",
-    "signupDisabled": "管理员已关闭公开注册。"
+    "signupDisabled": "管理员已关闭公开注册。",
+    "continueWithGitHub": "使用 GitHub 登录",
+    "continueWithGoogle": "使用 Google 登录",
+    "orEmail": "或使用邮箱密码"
   },
   "settings": {
     "title": "系统设置",
@@ -89,6 +93,17 @@
     "languageLabel": "界面语言",
     "adminTitle": "自托管访问控制（管理员）",
     "allowSignupLabel": "允许新用户公开注册",
-    "allowSignupDesc": "个人自托管注册完自己的账号后，建议关闭此开关以保护实例。"
+    "allowSignupDesc": "个人自托管注册完自己的账号后，建议关闭此开关以保护实例。",
+    "parsersTitle": "高级文档解析（视觉 LLM / Docling / MinerU）",
+    "parsersDesc": "配置 PDF 默认解析策略以及可选的自部署 Docling / MinerU 外部 HTTP 解析服务。",
+    "defaultPdfParserLabel": "默认 PDF 解析模式",
+    "externalPresetLabel": "外部解析器类型",
+    "externalEndpointLabel": "外部解析服务地址 (Endpoint URL)",
+    "externalApiKeyLabel": "外部解析 API Key / Bearer Token（可选）",
+    "visionMaxPagesLabel": "视觉 LLM 单份 PDF 最大页数",
+    "saveParsers": "保存解析配置",
+    "storageTitle": "对象存储与 OAuth 状态",
+    "storageDesc": "当前启用的文件存储后端（本地文件系统或 S3 / Cloudflare R2 / MinIO）及已配置的 OAuth 登录。",
+    "testStorage": "检测存储连通"
   }
 }

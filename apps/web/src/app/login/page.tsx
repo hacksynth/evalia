@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
-import { getCurrentUser, isSignupAllowed } from "@/server/auth";
+import { getCurrentUser, getEnabledOAuthProviders, isSignupAllowed } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +10,6 @@ export default async function LoginPage() {
     redirect("/");
   }
   const signupAllowed = await isSignupAllowed();
-  return <AuthForm mode="login" signupAllowed={signupAllowed} />;
+  const oauthProviders = getEnabledOAuthProviders();
+  return <AuthForm mode="login" signupAllowed={signupAllowed} oauthProviders={oauthProviders} />;
 }

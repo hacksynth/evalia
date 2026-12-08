@@ -1,6 +1,6 @@
 import { aiProviderConfigs, conceptNodes, db, practiceItems, subjects } from "@evalia/db";
 import { and, count, desc, eq, lte } from "drizzle-orm";
-import { AlertTriangle, ArrowRight, BookOpen, CalendarClock, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, BookOpen, CalendarClock, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -210,7 +210,14 @@ export default async function TodayPage() {
         )}
 
         <section className="feature-card flex flex-col gap-3">
-          <div className="type-mono-eyebrow">{t("masteryOverviewTitle")}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="type-mono-eyebrow">{t("masteryOverviewTitle")}</div>
+            <Link href="/analytics" className="btn btn-secondary btn-sm no-underline">
+              <BarChart3 size={13} />
+              <span>Analytics</span>
+              <ArrowRight size={13} />
+            </Link>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {statuses.map((status) => (
               <span key={status} className="badge-mastery" data-status={status}>

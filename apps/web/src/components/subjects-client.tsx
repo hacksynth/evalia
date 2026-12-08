@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowRight, BookOpen, CalendarClock, FileText, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarClock,
+  FileText,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
@@ -35,6 +43,7 @@ export function SubjectsClient({
   const [goalPrompt, setGoalPrompt] = useState("");
   const [language, setLanguage] = useState<"en" | "zh-CN">(isZh ? "zh-CN" : "en");
   const [creating, setCreating] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
@@ -65,6 +74,30 @@ export function SubjectsClient({
     }
   }
 
+  async function handleRestoreBackup(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setRestoring(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/subjects/restore", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to restore subject backup");
+        return;
+      }
+      router.push(`/subjects/${data.subject.id}`);
+    } finally {
+      setRestoring(false);
+      e.target.value = "";
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -77,15 +110,42 @@ export function SubjectsClient({
               : "Organize sources, Knowledge Concept Trees, spaced practice, and exams by subject."}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="btn btn-primary btn-sm"
-        >
-          <Plus size={14} />
-          <span>{isZh ? "新建科目" : "New Subject"}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <label className="btn btn-secondary btn-sm cursor-pointer">
+            <Upload size={14} />
+            <span>
+              {restoring
+                ? isZh
+                  ? "恢复中..."
+                  : "Restoring..."
+                : isZh
+                  ? "导入整科备份 (.json)"
+                  : "Restore Backup (.json)"}
+            </span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={restoring}
+              onChange={handleRestoreBackup}
+              className="hidden"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="btn btn-primary btn-sm"
+          >
+            <Plus size={14} />
+            <span>{isZh ? "新建科目" : "New Subject"}</span>
+          </button>
+        </div>
       </div>
+
+      {!showCreate && error && (
+        <div className="rounded-[6px] bg-[var(--color-error-soft)] px-4 py-2.5 text-[13px] text-[var(--color-error-deep)]">
+          {error}
+        </div>
+      )}
 
       {showCreate && (
         <form onSubmit={handleCreate} className="feature-card flex flex-col gap-4">

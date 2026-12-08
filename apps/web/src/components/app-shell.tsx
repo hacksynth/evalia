@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   BookOpen,
   CalendarClock,
   FileCheck2,
@@ -39,6 +40,7 @@ export function AppShell({ user, children }: AppShellProps) {
     { href: "/subjects", label: t("nav.subjects"), icon: BookOpen },
     { href: "/practice", label: t("nav.practice"), icon: CalendarClock },
     { href: "/exams", label: t("nav.exams"), icon: FileCheck2 },
+    { href: "/analytics", label: t("nav.analytics"), icon: BarChart3 },
     { href: "/settings", label: t("nav.settings"), icon: Settings },
   ];
 

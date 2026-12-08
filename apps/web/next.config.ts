@@ -6,7 +6,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig: NextConfig = {
   output: "standalone",
   transpilePackages: ["@evalia/db", "@evalia/core", "@evalia/ai", "@evalia/parsers"],
-  serverExternalPackages: ["pg", "unpdf"],
+  serverExternalPackages: ["pg", "unpdf", "canvas"],
 };
 
 export default withNextIntl(nextConfig);
