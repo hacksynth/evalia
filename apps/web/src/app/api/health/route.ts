@@ -22,7 +22,7 @@ export async function GET() {
     timestamp: new Date().toISOString(),
   };
 
-  const user = getAuthMode() === "standard" ? await getCurrentUser() : null;
+  const user = dbHealth.ok && getAuthMode() === "standard" ? await getCurrentUser() : null;
   if (user?.role !== "admin") {
     return NextResponse.json(base, { status });
   }

@@ -38,6 +38,7 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-replace-with-32-plus-char-random-secret-key}
       EVALIA_ENCRYPTION_KEY: ${EVALIA_ENCRYPTION_KEY:-replace-with-strong-encryption-secret}
+      EVALIA_ALLOW_INSECURE_SECRETS: ${EVALIA_ALLOW_INSECURE_SECRETS:-}
       EVALIA_AUTH_MODE: ${EVALIA_AUTH_MODE:-standard}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
       EVALIA_ADMIN_EMAIL: ${EVALIA_ADMIN_EMAIL:-}

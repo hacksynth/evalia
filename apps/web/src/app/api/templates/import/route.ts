@@ -4,7 +4,7 @@ import {
   parseCommunityTemplateJson,
 } from "@evalia/core";
 import { db, sharedPackages } from "@evalia/db";
-import { safeExternalFetch } from "@evalia/parsers";
+import { ResponseSizeLimitError, safeExternalFetch } from "@evalia/parsers";
 import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
@@ -74,6 +74,7 @@ export async function POST(request: Request) {
           timeoutMs: 15_000,
         });
         if (!res.ok) {
+          await res.cancel();
           return NextResponse.json(
             { error: `Failed to fetch remote template (HTTP ${res.status})` },
             { status: 400 },
@@ -82,8 +83,11 @@ export async function POST(request: Request) {
         let rawText: string;
         try {
           rawText = await res.text(10 * 1024 * 1024);
-        } catch {
-          return NextResponse.json({ error: "Template exceeds 10MB size limit" }, { status: 400 });
+        } catch (err) {
+          if (err instanceof ResponseSizeLimitError) {
+            return NextResponse.json({ error: "Template exceeds 10MB size limit" }, { status: 400 });
+          }
+          throw err;
         }
         bundle = parseCommunityTemplateJson(rawText);
       } else if (body.templateJson) {

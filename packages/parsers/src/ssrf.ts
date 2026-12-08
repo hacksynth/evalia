@@ -28,9 +28,11 @@ const IPV4_BLOCKED: Array<[string, number]> = [
 ];
 const IPV6_BLOCKED: Array<[string, number]> = [
   ["::", 96], // unspecified, loopback and deprecated IPv4-compatible addresses
+  ["::ffff:0:0:0", 96], // IPv4-translated (RFC 2765)
   ["64:ff9b::", 96], // NAT64
   ["64:ff9b:1::", 48], // local-use NAT64
   ["100::", 64], // discard-only
+  ["2001::", 32], // Teredo (can embed private IPv4)
   ["2001:db8::", 32], // documentation
   ["2002::", 16], // 6to4 (can embed private IPv4)
   ["fc00::", 7], // unique local
@@ -162,6 +164,20 @@ function getGuardedAgent(): Agent {
   return guardedAgent;
 }
 
+export class ResponseSizeLimitError extends Error {
+  readonly maxBytes: number;
+
+  constructor(maxBytes: number) {
+    const label =
+      maxBytes >= 1024 * 1024
+        ? `${Math.round(maxBytes / 1024 / 1024)}MB`
+        : `${maxBytes} bytes`;
+    super(`Response exceeds ${label} size limit`);
+    this.name = "ResponseSizeLimitError";
+    this.maxBytes = maxBytes;
+  }
+}
+
 export interface SafeFetchOptions {
   method?: string;
   headers?: Record<string, string>;
@@ -176,6 +192,8 @@ export interface SafeFetchResult {
   headers: Headers;
   /** Reads the body as UTF-8 text, aborting as soon as it exceeds maxBytes (default 10MB). */
   text: (maxBytes?: number) => Promise<string>;
+  /** Cancels and releases the underlying response body stream when not reading it. */
+  cancel: () => Promise<void>;
 }
 
 /**
@@ -213,6 +231,9 @@ export async function safeExternalFetch(
       url: current,
       headers: response.headers as unknown as Headers,
       text: (maxBytes = DEFAULT_MAX_BYTES) => readBodyWithLimit(response, maxBytes),
+      cancel: async () => {
+        await response.body?.cancel().catch(() => undefined);
+      },
     };
   }
 
@@ -221,13 +242,21 @@ export async function safeExternalFetch(
 
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 
-async function readBodyWithLimit(
-  response: { headers: { get(name: string): string | null }; body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null },
+export async function readBodyWithLimit(
+  response: {
+    headers: { get(name: string): string | null };
+    body: {
+      getReader(): ReadableStreamDefaultReader<Uint8Array>;
+      cancel?: () => Promise<unknown>;
+    } | null;
+  },
   maxBytes: number,
 ): Promise<string> {
-  const limitMessage = `Response exceeds ${Math.round(maxBytes / 1024 / 1024)}MB size limit`;
   const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > maxBytes) throw new Error(limitMessage);
+  if (declared > maxBytes) {
+    await response.body?.cancel?.().catch(() => undefined);
+    throw new ResponseSizeLimitError(maxBytes);
+  }
   if (!response.body) return "";
 
   const reader = response.body.getReader();
@@ -240,7 +269,7 @@ async function readBodyWithLimit(
     received += value.byteLength;
     if (received > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      throw new Error(limitMessage);
+      throw new ResponseSizeLimitError(maxBytes);
     }
     text += decoder.decode(value, { stream: true });
   }

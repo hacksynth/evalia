@@ -139,6 +139,7 @@ export class WebUrlParser implements DocumentParser {
     const safeUrl = response.url;
 
     if (!response.ok) {
+      await response.cancel();
       throw new Error(`Failed to fetch URL (${response.status})`);
     }
 
