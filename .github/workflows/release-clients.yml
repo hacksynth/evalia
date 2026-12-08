@@ -135,11 +135,13 @@ jobs:
           Verify downloads with \`SHA256SUMS.txt\`. iOS builds are distributed via TestFlight / App Store (EAS).
           EOF
           )
-            ARGS=(--draft --title "Evalia Clients ${TAG#client-}" --notes "$NOTES" --target "$GITHUB_SHA")
-            if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
-            gh release create "$TAG" "${ARGS[@]}"
-            RELEASE_ID=$(gh api "repos/${GH_REPO}/releases?per_page=100" --paginate \
-              --jq ".[] | select(.tag_name == \"${TAG}\") | .id" | head -n1)
+            # Take the id straight from the create response: a freshly created draft may not
+            # show up in the releases list yet.
+            RELEASE_ID=$(gh api -X POST "repos/${GH_REPO}/releases" \
+              -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+              -f name="Evalia Clients ${TAG#client-}" -f body="$NOTES" \
+              -F draft=true -F prerelease="$PRERELEASE" -f make_latest=false \
+              --jq '.id')
           else
             echo "Reusing existing release $RELEASE_ID for $TAG"
           fi
