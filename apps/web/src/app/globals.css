@@ -1,0 +1,483 @@
+@import "tailwindcss";
+
+:root {
+  /* Vercel Geist Colors (Light) */
+  --color-primary: #171717;
+  --color-on-primary: #ffffff;
+  --color-ink: #171717;
+  --color-body: #4d4d4d;
+  --color-mute: #8f8f8f;
+  --color-faint: #a1a1a1;
+  --color-hairline: #ebebeb;
+  --color-hairline-strong: #d4d4d4;
+  --color-hairline-soft: #f2f2f2;
+  --color-canvas: #fafafa;
+  --color-canvas-elevated: #ffffff;
+
+  --color-link: #0070f3;
+  --color-link-deep: #0761d1;
+  --color-link-soft: #d3e5ff;
+  --color-error: #ee0000;
+  --color-error-deep: #c50000;
+  --color-error-soft: #ffe5e5;
+  --color-warning: #f5a623;
+  --color-warning-soft: #ffefcf;
+  --color-warning-deep: #ab570a;
+  --color-violet: #7928ca;
+  --color-violet-soft: #d8ccf1;
+  --color-cyan: #50e3c2;
+  --color-cyan-soft: #aaffec;
+
+  /* Mastery & FSRS Semantics (Mapped to Vercel Tokens) */
+  --status-unstarted: #8f8f8f;
+  --status-unstarted-bg: #f2f2f2;
+  --status-learning: #ab570a;
+  --status-learning-bg: #ffefcf;
+  --status-practicing: #7928ca;
+  --status-practicing-bg: #d8ccf1;
+  --status-mastered: #0070f3;
+  --status-mastered-bg: #d3e5ff;
+  --status-at-risk: #c50000;
+  --status-at-risk-bg: #ffe5e5;
+
+  /* Typography */
+  --font-sans: "Geist", "Inter", "Noto Sans SC", "PingFang SC", Arial, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radius */
+  --rounded-none: 0px;
+  --rounded-sm: 6px;
+  --rounded-md: 12px;
+  --rounded-lg: 16px;
+  --rounded-pill-category: 64px;
+  --rounded-pill: 100px;
+  --rounded-full: 9999px;
+
+  /* Elevation */
+  --shadow-whisper: 0px 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-floating: 0px 2px 2px rgba(0, 0, 0, 0.04), 0px 8px 16px -4px rgba(0, 0, 0, 0.06);
+
+  /* Motion */
+  --ease-geist: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 140ms;
+  --duration-panel: 200ms;
+
+  /* shadcn/ui Bridge */
+  --background: var(--color-canvas);
+  --foreground: var(--color-ink);
+  --card: var(--color-canvas-elevated);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-canvas-elevated);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-primary);
+  --primary-foreground: var(--color-on-primary);
+  --secondary: var(--color-hairline-soft);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-hairline-soft);
+  --muted-foreground: var(--color-body);
+  --accent: var(--color-hairline-soft);
+  --destructive: var(--color-error);
+  --destructive-foreground: #ffffff;
+  --border: var(--color-hairline);
+  --input: var(--color-hairline);
+  --ring: var(--color-link);
+}
+
+.dark {
+  --color-primary: #ffffff;
+  --color-on-primary: #0a0a0a;
+  --color-ink: #ededed;
+  --color-body: #a1a1a1;
+  --color-mute: #737373;
+  --color-faint: #525252;
+  --color-hairline: #262626;
+  --color-hairline-strong: #404040;
+  --color-hairline-soft: #1a1a1a;
+  --color-canvas: #0a0a0a;
+  --color-canvas-elevated: #111111;
+
+  --color-link: #3291ff;
+  --color-link-deep: #0070f3;
+  --color-link-soft: #0c2340;
+  --color-error: #ff5555;
+  --color-error-deep: #ee0000;
+  --color-error-soft: #331010;
+  --color-warning: #f5a623;
+  --color-warning-soft: #2e2009;
+  --color-warning-deep: #f7b955;
+  --color-violet: #b87cff;
+  --color-violet-soft: #25153a;
+
+  --status-unstarted: #737373;
+  --status-unstarted-bg: #1f1f1f;
+  --status-learning: #f5a623;
+  --status-learning-bg: #2e2009;
+  --status-practicing: #b87cff;
+  --status-practicing-bg: #25153a;
+  --status-mastered: #3291ff;
+  --status-mastered-bg: #0c2340;
+  --status-at-risk: #ff5555;
+  --status-at-risk-bg: #331010;
+
+  --shadow-whisper: 0px 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-floating: 0px 2px 4px rgba(0, 0, 0, 0.4), 0px 12px 24px -6px rgba(0, 0, 0, 0.6);
+}
+
+* {
+  border-color: var(--color-hairline);
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================================
+ * Typography Helpers (Vercel Geist Hierarchy)
+ * ========================================================================== */
+
+.type-display-xl {
+  font-family: var(--font-sans);
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 48px;
+  letter-spacing: -2.4px;
+  color: var(--color-ink);
+}
+
+.type-heading-lg {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 40px;
+  letter-spacing: -1.28px;
+  color: var(--color-ink);
+}
+
+.type-heading-md {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.4px;
+  color: var(--color-ink);
+}
+
+.type-mono-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-mute);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ============================================================================
+ * Layout Shells
+ * ========================================================================== */
+
+.shell-app {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--color-canvas);
+}
+
+.shell-app-main {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+.top-header {
+  height: 52px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--color-canvas);
+  border-bottom: 1px solid var(--color-hairline);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.app-sidebar {
+  width: 240px;
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  background: var(--color-canvas);
+  border-right: 1px solid var(--color-hairline);
+  transition: width var(--duration-panel) var(--ease-geist);
+}
+
+.app-sidebar[data-collapsed="true"] {
+  width: 56px;
+  padding: 12px 8px;
+}
+
+.nav-item {
+  height: 34px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid transparent;
+  color: var(--color-body);
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-geist),
+              color var(--duration-fast) var(--ease-geist),
+              border-color var(--duration-fast) var(--ease-geist);
+}
+
+.nav-item:hover {
+  background: var(--color-hairline-soft);
+  color: var(--color-ink);
+}
+
+.nav-item[data-active="true"] {
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  font-weight: 500;
+  border-color: var(--color-hairline);
+  box-shadow: var(--shadow-whisper);
+}
+
+/* ============================================================================
+ * Core Pinned Components (Vercel Geist)
+ * ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-geist),
+              border-color var(--duration-fast) var(--ease-geist),
+              color var(--duration-fast) var(--ease-geist),
+              opacity var(--duration-fast) var(--ease-geist);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn-pill {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--rounded-pill);
+  font-size: 16px;
+}
+
+.btn-sm {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.btn-primary:hover {
+  opacity: 0.88;
+}
+
+.btn-secondary {
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  border-color: var(--color-hairline);
+  box-shadow: var(--shadow-whisper);
+}
+.btn-secondary:hover {
+  background: var(--color-hairline-soft);
+  border-color: var(--color-hairline-strong);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-body);
+}
+.btn-ghost:hover {
+  background: var(--color-hairline-soft);
+  color: var(--color-ink);
+}
+
+.btn-icon-circular {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--rounded-full);
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  border: 1px solid var(--color-hairline);
+}
+.btn-icon-circular:hover {
+  background: var(--color-hairline-soft);
+  border-color: var(--color-hairline-strong);
+}
+
+.btn-danger {
+  background: var(--color-canvas-elevated);
+  color: var(--color-error-deep);
+  border-color: var(--color-hairline);
+}
+.btn-danger:hover {
+  background: var(--color-error-soft);
+  border-color: var(--color-error);
+}
+
+.feature-card {
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--rounded-md);
+  padding: 24px;
+}
+
+.feature-card-elevated {
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--rounded-md);
+  padding: 24px;
+  box-shadow: var(--shadow-floating);
+}
+
+.input,
+.select {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--rounded-sm);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  transition: border-color var(--duration-fast) var(--ease-geist),
+              box-shadow var(--duration-fast) var(--ease-geist);
+}
+
+.input::placeholder {
+  color: var(--color-faint);
+}
+
+.input:focus,
+.select:focus {
+  outline: none;
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 3px var(--color-hairline-soft);
+}
+
+.segmented-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-hairline-soft);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--rounded-sm);
+}
+
+.segmented-item {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-body);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmented-item[data-state="active"] {
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-whisper);
+}
+
+.mastery-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--rounded-full);
+  flex-shrink: 0;
+}
+.mastery-dot[data-status="unstarted"]  { background: var(--status-unstarted); }
+.mastery-dot[data-status="learning"]   { background: var(--status-learning); }
+.mastery-dot[data-status="practicing"] { background: var(--status-practicing); }
+.mastery-dot[data-status="mastered"]   { background: var(--status-mastered); }
+.mastery-dot[data-status="at_risk"]    { background: var(--status-at-risk); }
+
+.badge-mastery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--rounded-full);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.badge-mastery[data-status="unstarted"]  { color: var(--status-unstarted);  background: var(--status-unstarted-bg); }
+.badge-mastery[data-status="learning"]   { color: var(--status-learning);   background: var(--status-learning-bg); }
+.badge-mastery[data-status="practicing"] { color: var(--status-practicing); background: var(--status-practicing-bg); }
+.badge-mastery[data-status="mastered"]   { color: var(--status-mastered);   background: var(--status-mastered-bg); }
+.badge-mastery[data-status="at_risk"]    { color: var(--status-at-risk);    background: var(--status-at-risk-bg); }
+
+@media (max-width: 767px) {
+  .shell-app-main {
+    padding: 20px 16px 48px;
+  }
+  .app-sidebar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

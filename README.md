@@ -1,0 +1,65 @@
+# Evalia
+
+**Open-source AI-native platform for learning, spaced practice, and exams.**
+
+[简体中文](./README.zh-CN.md) · [Architecture](./ARCHITECTURE.md) · [Design System](./DESIGN.md)
+
+---
+
+## Why Evalia?
+
+Modern studying is fragmented across PDF readers, note apps, flashcard decks, and quiz banks. Evalia unifies **Learning**, **Spaced Practice**, and **Exams** around a single **Knowledge Concept Tree** with source citations and forgetting-aware mastery tracking:
+
+- **Dual Content Entry**: Upload your own materials (`PDF`, `Markdown`, `TXT`, `Web URL`) with page/section citations, or describe a learning goal to generate a structured curriculum.
+- **Learn**: Structured AI-generated/editable lessons anchored to source excerpts, paired with a context-aware AI Tutor (highlight-to-ask, Feynman explanation checks, 1-click convert weak points into practice cards).
+- **Spaced Practice (`ts-fsrs`)**: Multi-format active recall (flashcards, single/multiple choice, fill-in-the-blank, short answer with AI rubric feedback) plus **AI Concept Variants** to prevent rote memorization.
+- **Exams & Closed-Loop Diagnosis**: Blueprint exam generation, timed distraction-free exam room, objective + Rubric-based AI subjective grading, Knowledge Tree diagnostic report, and automatic mistake feedback into your FSRS queue.
+- **Self-Host First**: Just 2 Docker containers (`evalia` + `pgvector/pgvector:pg17`)—no Redis or external vector DB required.
+- **BYOK & Model-Agnostic**: Native support for OpenAI, Anthropic, Google Gemini, OpenAI-compatible gateways (DeepSeek, OpenRouter), and local Ollama with role-based routing (`reasoning`, `fast`, `embedding`).
+
+## Quick Start (Docker Compose)
+
+```bash
+cp .env.example .env
+# Edit BETTER_AUTH_SECRET and EVALIA_ENCRYPTION_KEY in .env
+docker compose up -d
+```
+
+Open [http://localhost:3000](http://localhost:3000). The first registered user automatically becomes the administrator. For zero-friction personal local use, set `EVALIA_AUTH_MODE=local_single_user` in `.env` (do not expose publicly).
+
+## Local Development
+
+```bash
+# Requires Node.js >= 20 and pnpm
+pnpm install
+cp .env.example .env
+
+# Start PostgreSQL + pgvector
+docker compose up -d postgres
+
+# Push database schema
+pnpm db:push
+
+# Run dev server
+pnpm dev
+```
+
+## Monorepo Structure
+
+```text
+evalia/
+├── apps/web/             # Next.js App Router web application & API routes
+├── packages/db/          # Drizzle ORM schema (PostgreSQL + pgvector), crypto, DB job queue
+├── packages/core/        # FSRS scheduler wrapper, dual-layer mastery engine, objective grader
+├── packages/ai/          # BYOK provider registry, role-based router, Zod schemas
+└── packages/parsers/     # Pluggable DocumentParser interface & MD/TXT/URL/PDF parsers
+```
+
+## Documentation
+
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture, dual-layer mastery algorithm, PostgreSQL + pgvector schema, AI pipeline & roadmap.
+- [DESIGN.md](./DESIGN.md) — Warm Academic UI design system & CSS component specifications.
+
+## License
+
+Licensed under the [Apache License 2.0](./LICENSE).

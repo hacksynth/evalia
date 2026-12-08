@@ -1,0 +1,21 @@
+{
+  "name": "evalia",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Open-source AI-native platform for learning, spaced practice, and exams.",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.6.5",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @evalia/web dev",
+    "build": "pnpm --filter @evalia/web build",
+    "start": "pnpm --filter @evalia/web start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @evalia/db db:generate",
+    "db:migrate": "pnpm --filter @evalia/db db:migrate",
+    "db:push": "pnpm --filter @evalia/db db:push"
+  }
+}

@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: evalia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evalia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evalia}
+      POSTGRES_DB: ${POSTGRES_DB:-evalia}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - evalia_pgdata:/var/lib/postgresql/data
+      - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-evalia} -d ${POSTGRES_DB:-evalia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evalia:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: evalia-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-evalia}:${POSTGRES_PASSWORD:-evalia}@postgres:5432/${POSTGRES_DB:-evalia}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-replace-with-32-plus-char-random-secret-key}
+      EVALIA_ENCRYPTION_KEY: ${EVALIA_ENCRYPTION_KEY:-replace-with-strong-encryption-secret}
+      EVALIA_AUTH_MODE: ${EVALIA_AUTH_MODE:-standard}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      EVALIA_STORAGE_DIR: /data/uploads
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      EVALIA_DEFAULT_PROVIDER: ${EVALIA_DEFAULT_PROVIDER:-}
+      EVALIA_DEFAULT_API_KEY: ${EVALIA_DEFAULT_API_KEY:-}
+      EVALIA_DEFAULT_BASE_URL: ${EVALIA_DEFAULT_BASE_URL:-}
+      EVALIA_DEFAULT_REASONING_MODEL: ${EVALIA_DEFAULT_REASONING_MODEL:-}
+      EVALIA_DEFAULT_FAST_MODEL: ${EVALIA_DEFAULT_FAST_MODEL:-}
+      EVALIA_DEFAULT_EMBEDDING_MODEL: ${EVALIA_DEFAULT_EMBEDDING_MODEL:-}
+    volumes:
+      - evalia_uploads:/data/uploads
+
+volumes:
+  evalia_pgdata:
+  evalia_uploads:
