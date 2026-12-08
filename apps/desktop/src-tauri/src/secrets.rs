@@ -33,7 +33,8 @@ fn write_fallback_map(app: &AppHandle, map: &HashMap<String, String>) -> Result<
     let path = fallback_path(app)?;
     let serialized = serde_json::to_string_pretty(map)
         .map_err(|e| format!("Failed to serialize fallback tokens: {e}"))?;
-    fs::write(&path, serialized).map_err(|e| format!("Failed to write fallback token file: {e}"))?;
+    fs::write(&path, serialized)
+        .map_err(|e| format!("Failed to write fallback token file: {e}"))?;
 
     #[cfg(unix)]
     {

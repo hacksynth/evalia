@@ -1,0 +1,517 @@
+name: Release Clients (Desktop & Mobile)
+
+# Builds the Evalia native clients and publishes them to a GitHub Release.
+#
+#   - Desktop (Tauri v2): macOS Apple Silicon + Intel (.dmg), Windows (NSIS .exe + .msi),
+#     Linux (.AppImage + .deb). Tauri updater artifacts + latest.json are produced only when
+#     the updater signing secrets are configured; otherwise unsigned installers are still shipped.
+#   - Android (Expo prebuild + Gradle): release APK, signed with the release keystore when the
+#     keystore secrets are configured, otherwise with the debug keystore (sideload/testing only).
+#   - iOS / App Store / Play Console: on-demand EAS Build (workflow_dispatch only, needs EXPO_TOKEN).
+#
+# Triggers:
+#   - push a tag `client-vX.Y.Z` (e.g. `client-v0.3.0`, `client-v0.4.0-beta.1`)
+#   - manual `workflow_dispatch` with the tag to create/update
+#
+# Client tags are deliberately separate from the server `vX.Y.Z` tags handled by release.yml,
+# and client releases are never marked as the repository's "latest" release.
+
+on:
+  push:
+    tags:
+      - "client-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Client release tag (e.g. client-v0.3.0). Created from the selected ref if it does not exist."
+        required: true
+        type: string
+      desktop:
+        description: "Build desktop installers (Tauri)"
+        required: false
+        default: true
+        type: boolean
+      android:
+        description: "Build Android release APK (Gradle)"
+        required: false
+        default: true
+        type: boolean
+      eas_platform:
+        description: "Also trigger an EAS Build (requires EXPO_TOKEN + EAS_PROJECT_ID)"
+        required: false
+        default: none
+        type: choice
+        options:
+          - none
+          - android
+          - ios
+          - all
+      eas_profile:
+        description: "EAS build profile (apps/mobile/eas.json)"
+        required: false
+        default: production
+        type: choice
+        options:
+          - development
+          - preview
+          - production
+      eas_submit:
+        description: "Auto-submit the EAS build to TestFlight / Play Console (production profile only)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-clients-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  UPDATER_RELEASE_TAG: desktop-updater
+
+jobs:
+  prepare:
+    name: Prepare Client Release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+      release_id: ${{ steps.release.outputs.release_id }}
+    steps:
+      - name: Resolve tag & version
+        id: tag
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if ! [[ "$TAG" =~ ^client-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Tag '$TAG' must look like client-vX.Y.Z or client-vX.Y.Z-pre.N"
+            exit 1
+          fi
+          VERSION="${BASH_REMATCH[1]}"
+          if [[ "$VERSION" == *-* ]]; then PRERELEASE=true; else PRERELEASE=false; fi
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+          echo "Client release: $TAG (version $VERSION, prerelease=$PRERELEASE)"
+
+      - name: Create or reuse draft GitHub Release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+        run: |
+          RELEASE_ID=$(gh api "repos/${GH_REPO}/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name == \"${TAG}\") | .id" | head -n1)
+          if [ -z "$RELEASE_ID" ]; then
+            NOTES=$(cat <<EOF
+          ## Evalia Clients ${VERSION}
+
+          Native desktop & mobile clients for Evalia. Pair them with your self-hosted Evalia server
+          (Settings → Devices → "Pair a device" shows a QR code / pairing code).
+
+          | Platform | File |
+          | --- | --- |
+          | macOS (Apple Silicon) | \`Evalia_${VERSION}_aarch64.dmg\` |
+          | macOS (Intel) | \`Evalia_${VERSION}_x64.dmg\` |
+          | Windows | \`Evalia_${VERSION}_x64-setup.exe\` (NSIS) / \`Evalia_${VERSION}_x64_en-US.msi\` |
+          | Linux | \`Evalia_${VERSION}_amd64.AppImage\` / \`Evalia_${VERSION}_amd64.deb\` |
+          | Android | \`Evalia-${VERSION}-android*.apk\` |
+
+          Verify downloads with \`SHA256SUMS.txt\`. iOS builds are distributed via TestFlight / App Store (EAS).
+          EOF
+          )
+            ARGS=(--draft --title "Evalia Clients ${TAG#client-}" --notes "$NOTES" --target "$GITHUB_SHA")
+            if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
+            gh release create "$TAG" "${ARGS[@]}"
+            RELEASE_ID=$(gh api "repos/${GH_REPO}/releases?per_page=100" --paginate \
+              --jq ".[] | select(.tag_name == \"${TAG}\") | .id" | head -n1)
+          else
+            echo "Reusing existing release $RELEASE_ID for $TAG"
+          fi
+          if [ -z "$RELEASE_ID" ]; then
+            echo "::error::Could not resolve release id for $TAG"
+            exit 1
+          fi
+          echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    needs: prepare
+    if: github.event_name == 'push' || inputs.desktop
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64
+            platform: macos-latest
+            rust_targets: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - name: macOS x64
+            platform: macos-latest
+            rust_targets: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - name: Windows x64
+            platform: windows-latest
+            rust_targets: ""
+            args: ""
+          - name: Linux x64
+            platform: ubuntu-22.04
+            rust_targets: ""
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf libdbus-1-dev libssl-dev libxdo-dev
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.6.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: ${{ matrix.platform }}-${{ matrix.rust_targets }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure version, signing & updater
+        id: signing
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Secrets are only exported to later steps when present, so an empty value never
+          # makes the Tauri CLI attempt (and fail) signing/notarization.
+          export_env() {
+            local name="$1" value="$2" delim
+            delim="EOF_$(openssl rand -hex 8)"
+            { echo "${name}<<${delim}"; echo "${value}"; echo "${delim}"; } >> "$GITHUB_ENV"
+          }
+
+          UPDATER=false
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
+            UPDATER=true
+            export_env TAURI_SIGNING_PRIVATE_KEY "$TAURI_SIGNING_PRIVATE_KEY"
+            if [ -n "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+              export_env TAURI_SIGNING_PRIVATE_KEY_PASSWORD "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+            fi
+            echo "Tauri updater signing enabled."
+          else
+            echo "::notice title=Updater disabled::TAURI_SIGNING_PRIVATE_KEY / TAURI_UPDATER_PUBKEY not set - building installers without updater artifacts."
+          fi
+
+          MAC_SIGNED=false
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+              MAC_SIGNED=true
+              export_env APPLE_CERTIFICATE "$APPLE_CERTIFICATE"
+              export_env APPLE_CERTIFICATE_PASSWORD "$APPLE_CERTIFICATE_PASSWORD"
+              export_env APPLE_SIGNING_IDENTITY "$APPLE_SIGNING_IDENTITY"
+              if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+                export_env APPLE_ID "$APPLE_ID"
+                export_env APPLE_PASSWORD "$APPLE_PASSWORD"
+                export_env APPLE_TEAM_ID "$APPLE_TEAM_ID"
+                echo "Apple code signing + notarization enabled."
+              else
+                echo "::notice title=Notarization disabled::APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID not set - app is signed but not notarized."
+              fi
+            else
+              echo "::notice title=macOS signing disabled::APPLE_CERTIFICATE / APPLE_SIGNING_IDENTITY not set - using ad-hoc signing (users must allow the app in System Settings → Privacy & Security)."
+            fi
+          fi
+
+          if [ -z "$TAURI_UPDATER_ENDPOINT" ]; then
+            TAURI_UPDATER_ENDPOINT="https://github.com/${GITHUB_REPOSITORY}/releases/download/${UPDATER_RELEASE_TAG}/latest.json"
+          fi
+
+          # Merge release-only settings into tauri.conf.json on the runner (never committed).
+          UPDATER="$UPDATER" MAC_SIGNED="$MAC_SIGNED" ENDPOINT="$TAURI_UPDATER_ENDPOINT" node <<'NODE'
+          const fs = require("node:fs");
+          const file = "apps/desktop/src-tauri/tauri.conf.json";
+          const conf = JSON.parse(fs.readFileSync(file, "utf8"));
+          conf.version = process.env.VERSION;
+          conf.bundle = conf.bundle ?? {};
+          if (process.env.UPDATER === "true") {
+            conf.bundle.createUpdaterArtifacts = true;
+            conf.plugins = conf.plugins ?? {};
+            conf.plugins.updater = {
+              pubkey: process.env.TAURI_UPDATER_PUBKEY.trim(),
+              endpoints: [process.env.ENDPOINT],
+              windows: { installMode: "passive" },
+            };
+          }
+          if (process.env.RUNNER_OS === "macOS" && process.env.MAC_SIGNED !== "true") {
+            conf.bundle.macOS = { ...(conf.bundle.macOS ?? {}), signingIdentity: "-" };
+          }
+          fs.writeFileSync(file, `${JSON.stringify(conf, null, 2)}\n`);
+          console.log(`tauri.conf.json -> version ${conf.version}, updater ${process.env.UPDATER}`);
+          NODE
+
+          echo "updater=$UPDATER" >> "$GITHUB_OUTPUT"
+
+      - name: Build & upload Tauri bundles
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          tagName: ${{ needs.prepare.outputs.tag }}
+          uploadUpdaterJson: ${{ steps.signing.outputs.updater }}
+          uploadUpdaterSignatures: ${{ steps.signing.outputs.updater }}
+          updaterJsonPreferNsis: true
+          retryAttempts: 1
+
+  android:
+    name: Android APK
+    needs: prepare
+    if: github.event_name == 'push' || inputs.android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.6.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install dependencies (hoisted layout for native autolinking)
+        # React Native / Expo autolinking in SDK 53 expects a flat node_modules; the hoisted
+        # linker is used only on this runner and does not change pnpm-lock.yaml.
+        run: pnpm install --frozen-lockfile --config.node-linker=hoisted
+
+      - name: Expo prebuild (Android)
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+          EXPO_NO_GIT_STATUS: "1"
+          EVALIA_ANDROID_LAN_HOSTS: ${{ vars.EVALIA_ANDROID_LAN_HOSTS }}
+        run: pnpm exec expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign APK & upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK_IN=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p dist-android
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            OUT="dist-android/Evalia-${VERSION}-android.apk"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            KEY_PASS_VAR=ANDROID_KEYSTORE_PASSWORD
+            if [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then KEY_PASS_VAR=ANDROID_KEY_PASSWORD; fi
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$RUNNER_TEMP/release.keystore" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "env:${KEY_PASS_VAR}" \
+              --out "$OUT" "$APK_IN"
+            rm -f "$RUNNER_TEMP/release.keystore"
+            echo "Signed with release keystore."
+          else
+            OUT="dist-android/Evalia-${VERSION}-android-debug-signed.apk"
+            cp "$APK_IN" "$OUT"
+            echo "::notice title=Android signing disabled::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS not set - APK is signed with the debug key (sideload/testing only)."
+          fi
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$OUT" | head -n 3
+          gh release upload "$TAG" "$OUT" --clobber
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: evalia-android-apk
+          path: dist-android/*.apk
+          retention-days: 14
+
+  eas:
+    name: EAS Build (${{ inputs.eas_platform }} / ${{ inputs.eas_profile }})
+    if: github.event_name == 'workflow_dispatch' && inputs.eas_platform != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Expo credentials
+        id: creds
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID || secrets.EAS_PROJECT_ID }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ] || [ -z "$EAS_PROJECT_ID" ]; then
+            echo "::notice title=EAS skipped::EXPO_TOKEN secret and EAS_PROJECT_ID variable are required for EAS Build - skipping."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.creds.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: steps.creds.outputs.enabled == 'true'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.6.5
+
+      - name: Setup Node.js
+        if: steps.creds.outputs.enabled == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Expo & EAS CLI
+        if: steps.creds.outputs.enabled == 'true'
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        if: steps.creds.outputs.enabled == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Start EAS build
+        if: steps.creds.outputs.enabled == 'true'
+        working-directory: apps/mobile
+        env:
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID || secrets.EAS_PROJECT_ID }}
+          PLATFORM: ${{ inputs.eas_platform }}
+          PROFILE: ${{ inputs.eas_profile }}
+          SUBMIT: ${{ inputs.eas_submit }}
+        shell: bash
+        run: |
+          ARGS=(--platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait)
+          if [ "$SUBMIT" = "true" ] && [ "$PROFILE" = "production" ]; then
+            ARGS+=(--auto-submit)
+          fi
+          eas build "${ARGS[@]}"
+
+  finalize:
+    name: Checksums & Publish
+    needs: [prepare, desktop, android]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets && cd assets
+          gh release download "$TAG" --clobber --pattern '*' || true
+          rm -f SHA256SUMS.txt
+          if ls ./* >/dev/null 2>&1; then
+            sha256sum -- * > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+            gh release upload "$TAG" SHA256SUMS.txt --clobber
+          else
+            echo "::warning::No assets found on release $TAG"
+          fi
+
+      - name: Publish release & refresh updater manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+        run: |
+          set -euo pipefail
+          if [ "$DESKTOP_RESULT" = "failure" ] || [ "$ANDROID_RESULT" = "failure" ]; then
+            echo "::error::A client build failed (desktop=$DESKTOP_RESULT, android=$ANDROID_RESULT). Release $TAG is left as a draft."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --latest=false --prerelease="$PRERELEASE"
+
+          # Stable updater endpoint: copy latest.json to the rolling `desktop-updater` release
+          # (stable releases only), so desktop clients always find the newest stable build.
+          if [ "$PRERELEASE" != "true" ] && [ -f assets/latest.json ]; then
+            if ! gh release view "$UPDATER_RELEASE_TAG" >/dev/null 2>&1; then
+              gh release create "$UPDATER_RELEASE_TAG" --prerelease --latest=false \
+                --target "$GITHUB_SHA" --title "Desktop auto-update manifest" \
+                --notes "Rolling Tauri updater manifest (latest.json) for Evalia Desktop. Do not delete."
+            fi
+            gh release upload "$UPDATER_RELEASE_TAG" assets/latest.json --clobber
+            echo "Updater manifest refreshed from $TAG."
+          fi

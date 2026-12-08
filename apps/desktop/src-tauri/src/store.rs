@@ -112,9 +112,8 @@ pub fn build_state_snapshot(
     due_summary: DueStatusSnapshot,
 ) -> DesktopStateSnapshot {
     let instances = load_instances(app);
-    let active_instance_id = load_active_instance_id(app).filter(|active_id| {
-        instances.iter().any(|i| &i.id == active_id)
-    });
+    let active_instance_id = load_active_instance_id(app)
+        .filter(|active_id| instances.iter().any(|i| &i.id == active_id));
     DesktopStateSnapshot {
         instances,
         active_instance_id,

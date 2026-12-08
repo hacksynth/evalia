@@ -54,6 +54,86 @@ jobs:
           path: release-artifacts/*
           retention-days: 7
 
+  clients:
+    name: Clients (SDK, Desktop UI & Mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.6.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint client sources (Biome)
+        run: pnpm exec biome lint packages/sdk apps/desktop apps/mobile
+
+      - name: SDK, desktop & mobile unit tests
+        run: pnpm --filter @evalia/sdk --filter @evalia/desktop --filter @evalia/mobile test
+
+      - name: SDK, desktop & mobile typecheck
+        run: pnpm --filter @evalia/sdk --filter @evalia/desktop --filter @evalia/mobile typecheck
+
+      - name: Build desktop frontend (Vite)
+        run: pnpm --filter @evalia/desktop build
+
+      - name: Validate Expo app config & EAS profiles
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo config --type public --json > /dev/null
+          node -e "const e=require('./eas.json');for(const p of ['development','preview','production']){if(!e.build[p])throw new Error('missing EAS profile '+p)}console.log('eas.json profiles OK')"
+
+  desktop-rust:
+    name: Desktop Rust (fmt, clippy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop/src-tauri
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Tauri Linux system dependencies
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libdbus-1-dev libssl-dev libxdo-dev pkg-config
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Stub frontend dist for tauri::generate_context!
+        run: |
+          mkdir -p ../dist
+          [ -f ../dist/index.html ] || echo '<!doctype html><title>Evalia</title>' > ../dist/index.html
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --locked
+
   docker:
     name: Docker Build & Edge Image
     runs-on: ubuntu-latest

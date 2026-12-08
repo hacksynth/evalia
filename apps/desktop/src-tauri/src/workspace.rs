@@ -91,9 +91,14 @@ pub fn hide_quick_capture_window(app: &AppHandle) {
     }
 }
 
-fn build_workspace_init_script(instance_id: &str, app_version: &str, allowed_origin: &str) -> String {
+fn build_workspace_init_script(
+    instance_id: &str,
+    app_version: &str,
+    allowed_origin: &str,
+) -> String {
     let safe_instance = serde_json::to_string(instance_id).unwrap_or_else(|_| "\"\"".to_string());
-    let safe_version = serde_json::to_string(app_version).unwrap_or_else(|_| "\"0.3.0\"".to_string());
+    let safe_version =
+        serde_json::to_string(app_version).unwrap_or_else(|_| "\"0.3.0\"".to_string());
     let safe_origin = serde_json::to_string(allowed_origin).unwrap_or_else(|_| "\"\"".to_string());
 
     format!(
@@ -262,10 +267,7 @@ fn handle_bridge_url(app: &AppHandle, url: &Url) {
                 .get("count")
                 .and_then(|v| v.parse::<usize>().ok())
                 .unwrap_or(0);
-            let next_due = params
-                .get("next")
-                .filter(|v| !v.trim().is_empty())
-                .cloned();
+            let next_due = params.get("next").filter(|v| !v.trim().is_empty()).cloned();
             if let Some(state) = app.try_state::<AppRuntimeState>() {
                 if let Ok(mut guard) = state.due_summary.lock() {
                     guard.due_count = count;
@@ -456,32 +458,28 @@ fn create_or_focus_workspace_window(
     .resizable(true)
     .disable_drag_drop_handler()
     .initialization_script(&init_script)
-    .on_navigation(move |nav_url| {
-        match nav_url.scheme() {
-            "evalia-bridge" => {
-                handle_bridge_url(&nav_app, nav_url);
-                false
-            }
-            "evalia" => {
-                let uri = nav_url.to_string();
-                let handle = nav_app.clone();
-                tauri::async_runtime::spawn(async move {
-                    commands::handle_incoming_deep_link(&handle, &uri).await;
-                });
-                false
-            }
-            "http" | "https" => {
-                if nav_url.origin().ascii_serialization() == allowed_origin {
-                    true
-                } else {
-                    let _ = nav_app
-                        .opener()
-                        .open_url(nav_url.as_str(), None::<&str>);
-                    false
-                }
-            }
-            _ => false,
+    .on_navigation(move |nav_url| match nav_url.scheme() {
+        "evalia-bridge" => {
+            handle_bridge_url(&nav_app, nav_url);
+            false
         }
+        "evalia" => {
+            let uri = nav_url.to_string();
+            let handle = nav_app.clone();
+            tauri::async_runtime::spawn(async move {
+                commands::handle_incoming_deep_link(&handle, &uri).await;
+            });
+            false
+        }
+        "http" | "https" => {
+            if nav_url.origin().ascii_serialization() == allowed_origin {
+                true
+            } else {
+                let _ = nav_app.opener().open_url(nav_url.as_str(), None::<&str>);
+                false
+            }
+        }
+        _ => false,
     })
     .on_page_load(move |_webview, payload| {
         if matches!(payload.event(), PageLoadEvent::Finished) {

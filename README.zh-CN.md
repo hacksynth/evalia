@@ -78,6 +78,51 @@ docker compose up -d
 pnpm build && pnpm release:artifacts
 ```
 
+## 桌面端与移动端客户端
+
+原生客户端连接到你的自托管 Evalia 服务（同一个 App 可管理并切换多个服务器实例）。
+
+| 平台 | 安装包 | 源码 |
+| --- | --- | --- |
+| macOS（Apple Silicon / Intel） | `Evalia_<version>_aarch64.dmg` / `Evalia_<version>_x64.dmg` | `apps/desktop`（Tauri v2） |
+| Windows 10/11 | `Evalia_<version>_x64-setup.exe`（NSIS）/ `Evalia_<version>_x64_en-US.msi` | `apps/desktop` |
+| Linux | `Evalia_<version>_amd64.AppImage` / `Evalia_<version>_amd64.deb` | `apps/desktop` |
+| Android | `Evalia-<version>-android.apk` | `apps/mobile`（Expo / React Native） |
+| iOS | TestFlight / App Store（EAS Build） | `apps/mobile` |
+
+请从 [`client-v*` GitHub Releases](https://github.com/hacksynth/evalia/releases) 下载安装包，并使用 `SHA256SUMS.txt` 校验。若维护者未配置签名 Secrets，产物为未签名版本：macOS 需在「系统设置 → 隐私与安全性」中允许打开；Windows SmartScreen 选择「更多信息 → 仍要运行」；文件名为 `*-debug-signed.apk` 的 APK 仅供侧载测试。
+
+**客户端配对**
+
+1. 登录 Evalia Web 端，打开 **设置 → 桌面端与移动端连接 → 连接客户端 / 扫码登录**（账号菜单中也有入口）。
+2. **移动端**：点击「Scan Pairing QR Code（扫码配对）」扫描二维码，二维码同时包含服务器地址与一次性配对码，一步完成添加实例与登录。
+3. **桌面端**：输入服务器地址（自动探测 `/api/client/bootstrap`），再输入 6 位配对短码；也可使用密码 / OAuth / SSO 登录，OAuth 通过系统浏览器完成并经 `evalia://auth/callback` 回到应用，无需在 IdP 中额外登记回调地址。
+4. 配对码 5 分钟内有效且仅可使用一次；会话令牌保存在系统钥匙串（桌面端）或 SecureStore（移动端）。
+
+公网实例必须使用 **HTTPS**；仅 `localhost`、RFC 1918 内网网段与 Tailscale/CGNAT `100.64.0.0/10` 允许 HTTP，且应用会显示「未加密」提示。若 Android 需通过 HTTP 访问其他内网 IP，可在构建时设置 `EVALIA_ANDROID_LAN_HOSTS`（逗号分隔）。
+
+**客户端本地开发**
+
+```bash
+pnpm install
+# 桌面端（需 Rust stable 及 Tauri 系统依赖：https://v2.tauri.app/start/prerequisites/）
+pnpm --filter @evalia/desktop tauri:dev
+pnpm --filter @evalia/desktop tauri:build      # 本地安装包输出至 apps/desktop/src-tauri/target/release/bundle
+# 移动端（需 JDK 17 + Android SDK，iOS 需 Xcode）
+pnpm --filter @evalia/mobile start             # Expo 开发服务器
+pnpm --filter @evalia/mobile android           # expo run:android（开发构建）
+```
+
+**发布客户端**：推送 `client-v0.4.0` 形式的标签（或手动运行 *Release Clients* 工作流）。[`.github/workflows/release-clients.yml`](./.github/workflows/release-clients.yml) 使用 `tauri-apps/tauri-action` 构建桌面端矩阵（macOS ARM64/x64、Windows、Ubuntu 22.04），通过 Expo prebuild + Gradle 构建 Android APK，连同 `SHA256SUMS.txt` 一并上传至 Release，且不会将其标记为仓库的 "latest" 版本（服务端发布仍使用 `v*.*.*` 标签）。iOS 与应用商店构建可在同一工作流中按需触发 EAS（`apps/mobile/eas.json` 提供 `development` / `preview` / `production` 三个 profile）。所有 Secrets 均为可选，缺失时仅跳过对应签名步骤：
+
+| Secret / 变量 | 用途 |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`、`TAURI_UPDATER_PUBKEY` | Tauri 自动更新签名（`pnpm --filter @evalia/desktop tauri signer generate` 生成）。启用 `.sig` 与 `latest.json`，并同步至滚动的 `desktop-updater` Release 供桌面端检查更新；可用仓库变量 `TAURI_UPDATER_ENDPOINT` 覆盖该地址。 |
+| `APPLE_CERTIFICATE`（base64 .p12）、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_SIGNING_IDENTITY` | macOS 代码签名（未配置时使用 ad-hoc 签名）。 |
+| `APPLE_ID`、`APPLE_PASSWORD`（App 专用密码）、`APPLE_TEAM_ID` | macOS 公证。 |
+| `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` | Android APK 正式签名（未配置时使用调试签名）。 |
+| `EXPO_TOKEN` + 变量 `EAS_PROJECT_ID` | iOS 与应用商店 EAS Build / Submit（同时需在 EAS 环境变量中设置 `EAS_PROJECT_ID`）。 |
+
 ## 本地开发
 
 ```bash
@@ -100,10 +145,13 @@ pnpm dev
 ```text
 evalia/
 ├── apps/web/             # Next.js App Router 前端界面与 API 路由
+├── apps/desktop/         # Tauri v2 桌面端（多实例壳、托盘、深链、自动更新）
+├── apps/mobile/          # Expo / React Native 移动端（离线 FSRS、扫码配对、系统分享）
 ├── packages/db/          # Drizzle Schema (PostgreSQL + pgvector)、密钥加密与数据库异步队列
 ├── packages/core/        # FSRS 调度封装、双层掌握度算法与客观判分引擎
 ├── packages/ai/          # BYOK 模型注册、分角色路由与 Zod 结构化输出协议
-└── packages/parsers/     # 可插拔 DocumentParser 接口与 MD/TXT/URL/PDF 内置解析器
+├── packages/parsers/     # 可插拔 DocumentParser 接口与 MD/TXT/URL/PDF 内置解析器
+└── packages/sdk/         # @evalia/sdk 类型化客户端 API、认证中转与配对工具
 ```
 
 ## 相关文档与开源协议
