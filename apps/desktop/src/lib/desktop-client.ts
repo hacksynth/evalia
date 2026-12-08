@@ -56,7 +56,7 @@ export function createDesktopSdkClient(options: {
   return new EvaliaClient({
     baseUrl: options.baseUrl,
     token: options.token,
-    clientName: `evalia-desktop/${options.appVersion ?? "0.4.0"}`,
+    clientName: `evalia-desktop/${options.appVersion ?? "0.4.1"}`,
     fetch: isTauriRuntime() ? createTauriProxyFetch() : globalThis.fetch.bind(globalThis),
   });
 }

@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [client-0.4.1] - 2026-12-08
+
+Clients only (desktop + Android); the server stays at 0.4.0.
+
+### Fixed
+- Android launcher icon: the adaptive icon foreground is now just the Evalia mark inside the safe zone (it previously reused the full rounded-square icon, so launchers showed a cropped tile inside a tile). Added a monochrome layer for Android 13+ themed icons; the app icon is now an opaque full-bleed square and the splash mark is smaller.
+
+### Changed
+- Android APKs are now signed with a release keystore instead of the debug key. Uninstall a 0.4.0 debug build before installing 0.4.1.
+- Desktop builds are now signed for the Tauri updater and publish `latest.json`, so desktop auto-update works from this version on.
+
 ## [0.4.0] - 2026-12-08
 
 ### Security
