@@ -4,7 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./analytics": "./src/analytics.ts",
+    "./fsrs": "./src/fsrs.ts",
+    "./grader": "./src/grader.ts",
+    "./interop": "./src/interop.ts",
+    "./mastery": "./src/mastery.ts",
+    "./offline-sync": "./src/offline-sync.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
