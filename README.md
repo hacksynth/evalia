@@ -1,4 +1,9 @@
-# Evalia
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/images/brand/logo-dark.svg">
+    <img src="./docs/images/brand/logo.svg" alt="Evalia" height="64">
+  </picture>
+</h1>
 
 [![CI](https://github.com/hacksynth/evalia/actions/workflows/ci.yml/badge.svg)](https://github.com/hacksynth/evalia/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/hacksynth/evalia?display_name=tag)](https://github.com/hacksynth/evalia/releases)
