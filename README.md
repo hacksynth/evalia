@@ -78,6 +78,51 @@ To package release artifacts locally:
 pnpm build && pnpm release:artifacts
 ```
 
+## Desktop & Mobile Clients
+
+Native clients connect to your self-hosted Evalia server (one app can manage several servers).
+
+| Platform | Package | Built from |
+| --- | --- | --- |
+| macOS (Apple Silicon / Intel) | `Evalia_<version>_aarch64.dmg` / `Evalia_<version>_x64.dmg` | `apps/desktop` (Tauri v2) |
+| Windows 10/11 | `Evalia_<version>_x64-setup.exe` (NSIS) / `Evalia_<version>_x64_en-US.msi` | `apps/desktop` |
+| Linux | `Evalia_<version>_amd64.AppImage` / `Evalia_<version>_amd64.deb` | `apps/desktop` |
+| Android | `Evalia-<version>-android.apk` | `apps/mobile` (Expo / React Native) |
+| iOS | TestFlight / App Store (via EAS Build) | `apps/mobile` |
+
+Download installers from the [`client-v*` GitHub Releases](https://github.com/hacksynth/evalia/releases) and verify them with `SHA256SUMS.txt`. Unsigned builds are expected when the maintainer has not configured signing secrets: on macOS allow the app under *System Settings → Privacy & Security*, on Windows choose *More info → Run anyway* in SmartScreen, and an APK named `*-debug-signed.apk` is for sideloading/testing only.
+
+**Pairing a client**
+
+1. Sign in to the Evalia web app and open **Settings → Desktop & Mobile Clients → Connect Client / QR Login** (also available from the account menu).
+2. **Mobile**: tap *Scan Pairing QR Code* and scan the QR code — it carries the server URL and a one-time code, so the server is added and signed in in one step.
+3. **Desktop**: add the server URL (the app probes `/api/client/bootstrap`), then enter the 6-character pairing code. You can also sign in with password / OAuth / SSO; OAuth opens your system browser and returns via `evalia://auth/callback`, so no extra redirect URI is needed at your IdP.
+4. Pairing codes expire after 5 minutes and work once. Sessions are stored in the OS keychain (desktop) or SecureStore (mobile).
+
+Public servers must use **HTTPS**. Plain HTTP is accepted only for `localhost`, private LAN ranges (RFC 1918) and Tailscale/CGNAT `100.64.0.0/10`, and the apps show an "unencrypted" warning. For Android builds that must reach extra LAN IPs over HTTP, set `EVALIA_ANDROID_LAN_HOSTS` (comma-separated) at build time.
+
+**Local client development**
+
+```bash
+pnpm install
+# Desktop (needs Rust stable + Tauri system deps: https://v2.tauri.app/start/prerequisites/)
+pnpm --filter @evalia/desktop tauri:dev
+pnpm --filter @evalia/desktop tauri:build      # local installers in apps/desktop/src-tauri/target/release/bundle
+# Mobile (needs JDK 17 + Android SDK, or Xcode for iOS)
+pnpm --filter @evalia/mobile start             # Expo dev server
+pnpm --filter @evalia/mobile android           # expo run:android (dev build)
+```
+
+**Releasing clients** — push a tag such as `client-v0.4.0` (or run the *Release Clients* workflow manually). [`.github/workflows/release-clients.yml`](./.github/workflows/release-clients.yml) builds the desktop matrix (macOS ARM64/x64, Windows, Ubuntu 22.04) with `tauri-apps/tauri-action` and the Android APK with Expo prebuild + Gradle, uploads everything plus `SHA256SUMS.txt` to the release, and never marks it as the repository's "latest" release (server releases keep using `v*.*.*`). iOS / store builds are triggered on demand from the same workflow via EAS (`apps/mobile/eas.json` profiles `development` / `preview` / `production`). Every secret is optional — missing ones only disable the corresponding signing step:
+
+| Secret / variable | Purpose |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY` | Tauri updater signing (`pnpm --filter @evalia/desktop tauri signer generate`). Enables `.sig` files + `latest.json`, mirrored to the rolling `desktop-updater` release that desktop apps poll. Optional repo variable `TAURI_UPDATER_ENDPOINT` overrides that URL. |
+| `APPLE_CERTIFICATE` (base64 .p12), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | macOS code signing (ad-hoc signing otherwise). |
+| `APPLE_ID`, `APPLE_PASSWORD` (app-specific password), `APPLE_TEAM_ID` | macOS notarization. |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Release-sign the Android APK (debug key otherwise). |
+| `EXPO_TOKEN` + variable `EAS_PROJECT_ID` | EAS Build / Submit for iOS and store builds (also add `EAS_PROJECT_ID` as an EAS environment variable). |
+
 ## Local Development
 
 ```bash
@@ -100,10 +145,13 @@ pnpm dev
 ```text
 evalia/
 ├── apps/web/             # Next.js App Router web application & API routes
+├── apps/desktop/         # Tauri v2 desktop client (multi-instance shell, tray, deep links, updater)
+├── apps/mobile/          # Expo / React Native mobile client (offline FSRS, QR pairing, share sheet)
 ├── packages/db/          # Drizzle ORM schema (PostgreSQL + pgvector), crypto, DB job queue
 ├── packages/core/        # FSRS scheduler wrapper, dual-layer mastery engine, objective grader
 ├── packages/ai/          # BYOK provider registry, role-based router, Zod schemas
-└── packages/parsers/     # Pluggable DocumentParser interface & MD/TXT/URL/PDF parsers
+├── packages/parsers/     # Pluggable DocumentParser interface & MD/TXT/URL/PDF parsers
+└── packages/sdk/         # @evalia/sdk typed client API, auth handoff & pairing helpers
 ```
 
 ## Documentation & Community

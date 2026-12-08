@@ -259,20 +259,25 @@ evalia/
 ├── package.json                  # pnpm workspace root
 ├── pnpm-workspace.yaml
 ├── apps/
-│   └── web/                      # Next.js App Router 应用
-│       ├── src/
-│       │   ├── app/              # 路由、布局、API Route Handlers
-│       │   ├── components/       # 业务组件与 shadcn/ui 基础组件
-│       │   ├── messages/         # i18n 文案 (en.json / zh-CN.json)
-│       │   ├── server/           # Server Actions、权限校验、Worker 调度
-│       │   └── lib/              # 前端工具与状态管理
-│       └── next.config.ts
+│   ├── web/                      # Next.js App Router 应用
+│   │   ├── src/
+│   │   │   ├── app/              # 路由、布局、API Route Handlers
+│   │   │   ├── components/       # 业务组件与 shadcn/ui 基础组件
+│   │   │   ├── messages/         # i18n 文案 (en.json / zh-CN.json)
+│   │   │   ├── server/           # Server Actions、权限校验、Worker 调度
+│   │   │   └── lib/              # 前端工具与状态管理
+│   │   └── next.config.ts
+│   ├── desktop/                  # Tauri v2 桌面端：本地多实例壳 + 远程 WebView + Rust 原生能力（src-tauri/）
+│   └── mobile/                   # Expo / React Native 移动端：学习闭环 + expo-sqlite 离线 + 扫码配对（eas.json）
 └── packages/
     ├── db/                       # Drizzle Schema、迁移脚本、DB 客户端与队列原语
     ├── core/                     # 纯领域逻辑：FSRS 封装、双层掌握度算法、组卷与客观判分
     ├── ai/                       # BYOK 厂商注册、角色路由、RAG 检索、Zod 输出协议、Prompt 模板
-    └── parsers/                  # DocumentParser 接口、内置 MD/TXT/URL/PDF 解析器、切片器
+    ├── parsers/                  # DocumentParser 接口、内置 MD/TXT/URL/PDF 解析器、切片器
+    └── sdk/                      # @evalia/sdk：客户端类型化 API、PKCE 认证中转、扫码配对与离线同步重试
 ```
+
+> 多端客户端（桌面端 / 移动端）的完整设计见 [docs/clients-architecture-plan.md](./docs/clients-architecture-plan.md)，构建发布流程见下文 [7.4 多端客户端构建与发布](#74-多端客户端构建与发布)。
 
 ---
 
@@ -504,6 +509,21 @@ export interface DocumentParser {
 
 ---
 
+### 7.4 多端客户端构建与发布
+
+- **连接与认证**：客户端通过 `/api/client/bootstrap` 探测实例，使用 Better Auth `bearer()` 令牌访问 API；登录方式包括密码、系统浏览器 OAuth/OIDC 中转（`/api/client/auth/{start,finish,exchange}` + `evalia://auth/callback`，PKCE 单次码）以及 Web 端「设置 → 桌面端与移动端连接」生成的二维码 / 6 位短码配对（`/api/client/pairing`，5 分钟单次有效）。令牌存放于系统钥匙串（桌面端 `keyring`）或 `expo-secure-store`（移动端）。
+- **网络策略**：公网实例强制 HTTPS；`localhost`、RFC 1918 内网与 Tailscale/CGNAT `100.64.0.0/10` 允许 HTTP 并在 UI 提示；Android 通过构建期 `network_security_config`（可用 `EVALIA_ANDROID_LAN_HOSTS` 追加内网 IP）实现同等策略。
+- **CI 校验（`.github/workflows/ci.yml`）**：`verify` 全仓 lint/test/typecheck/build；`clients` 针对 `packages/sdk`、`apps/desktop`、`apps/mobile` 执行 Biome、单测、类型检查、桌面端 Vite 构建与 Expo 配置 / EAS profile 校验；`desktop-rust` 在 Ubuntu 上安装 Tauri 系统依赖后执行 `cargo fmt --check`、`cargo clippy -D warnings` 与 `cargo test`。
+- **发布流水线（`.github/workflows/release-clients.yml`）**：由 `client-v*` 标签或手动 `workflow_dispatch` 触发，与服务端 `v*.*.*`（`release.yml`）互不干扰：
+  1. `prepare` 校验标签、解析版本并创建草稿 Release；
+  2. `desktop` 矩阵（`macos-latest` ARM64/x64、`windows-latest`、`ubuntu-22.04`）通过 `tauri-apps/tauri-action` 产出 `.dmg`、NSIS `.exe` / `.msi`、`.AppImage`、`.deb`，构建时将版本号写入 `tauri.conf.json`；
+  3. `android` 以 Expo prebuild + Gradle 产出 Release APK（CI 内使用 hoisted 依赖布局以兼容原生自动链接），配置 Keystore 时用 `apksigner` 正式签名，否则保留调试签名；
+  4. `eas`（仅手动触发）调用 EAS Build（可选 `--auto-submit`）构建 iOS / 商店包；
+  5. `finalize` 生成覆盖全部产物的 `SHA256SUMS.txt`，在构建全部成功后发布 Release（不标记为 latest），并将 `latest.json` 同步至滚动的 `desktop-updater` Release。
+- **签名降级**：所有签名凭据均为可选 Secrets——Tauri 更新签名（`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`、`TAURI_UPDATER_PUBKEY`）、Apple 签名与公证（`APPLE_CERTIFICATE`、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_PASSWORD`、`APPLE_TEAM_ID`）、Android Keystore（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`）、EAS（`EXPO_TOKEN` + 变量 `EAS_PROJECT_ID`）。未配置时仍产出可用安装包，桌面端自动隐藏更新检查（仅当构建时注入 `plugins.updater.pubkey` 与 `endpoints` 才启用 `tauri-plugin-updater`）。
+
+---
+
 ## 8. 界面设计与国际化方案
 
 ### 8.1 视觉美学：Vercel Geist 极简开发者工作台（详见 [DESIGN.md](./DESIGN.md)）
@@ -578,3 +598,9 @@ export interface DocumentParser {
 - [x] 科目/题包只读分享与社区模板导入：脱敏快照只读分享页 `/share/[slug]`（免登预览 + 一键克隆）、内置精选课程模板库、支持远程 URL（SSRF 校验）与 `.json` 模板导入及分享管理中心 `/templates`（`packages/core/src/templates.ts`, `/api/shares/*`, `/api/templates/*`）。
 - [x] 移动端 PWA 优化与离线刷卡同步：Web App Manifest、Service Worker（`/sw.js`）、离线回退页 `/offline`、IndexedDB 离线卡片缓存与幂等批量同步 `/api/practice/sync`（`client_review_id` 去重 + 按时间戳确定性重放 FSRS）、移动端底部导航栏与触屏手势刷卡。
 - [x] 企业/校园 OIDC SSO 接入：基于 Better Auth `genericOAuth` 插件动态支持环境变量（`EVALIA_OIDC_*`）与管理员后台热配置（`sso_providers`，支持 Keycloak / Microsoft Entra ID / Okta / Auth0 / Authentik / Casdoor / 通用 OIDC 发现文档）、PKCE (S256)、邮箱域名白名单及一键发现文档连通测试。
+
+### v0.4：多端原生客户端（已完成 ✅，详见 [docs/clients-architecture-plan.md](./docs/clients-architecture-plan.md)）
+- [x] 客户端协议与共享 SDK：Better Auth `bearer()`、`/api/client/*` 认证中转与扫码 / 短码配对、Web 端连接客户端弹窗、`packages/sdk`。
+- [x] 桌面端 `apps/desktop`（Tauri v2）：多实例管理、远程 WebView 桥接、托盘 / 全局快捷键 / 深链 / 通知 / 可选自动更新、全局快捕与离线回退页。
+- [x] 移动端 `apps/mobile`（Expo / React Native）：核心学习闭环、`expo-sqlite` 离线刷卡与同步、扫码配对 / OAuth、本地复习提醒与 Share Intent。
+- [x] CI/CD：`ci.yml` 客户端校验与 Rust 检查、`release-clients.yml` 全平台安装包与 Android APK 发布、`apps/mobile/eas.json` EAS Build profile。

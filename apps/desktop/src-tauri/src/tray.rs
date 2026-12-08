@@ -56,7 +56,11 @@ fn build_tray_menu(app: &AppHandle, due_count: usize) -> tauri::Result<Menu<taur
     } else {
         "检查更新"
     };
-    let quit_label = if is_en { "Quit Evalia" } else { "退出 Evalia" };
+    let quit_label = if is_en {
+        "Quit Evalia"
+    } else {
+        "退出 Evalia"
+    };
 
     let item_open = MenuItem::with_id(app, MENU_OPEN_WORKSPACE, open_label, true, None::<&str>)?;
     let item_capture =

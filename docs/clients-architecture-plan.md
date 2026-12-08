@@ -178,7 +178,9 @@ evalia/
 
 ---
 
-### 阶段四：CI/CD 自动化构建、发布与文档
+### 阶段四：CI/CD 自动化构建、发布与文档（✅ 已完成）
+
+> 实现说明：客户端发布由 `client-vX.Y.Z` 标签或手动 `workflow_dispatch` 触发（与服务端 `vX.Y.Z` 标签分离，且客户端 Release 不标记为 latest）；Tauri 自动更新清单 `latest.json` 同步至滚动的 `desktop-updater` Release 作为固定更新地址；Android CI 构建使用 pnpm hoisted 依赖布局以兼容 Expo SDK 53 原生自动链接；Windows Authenticode 代码签名暂未接入（安装包未签名，SmartScreen 需手动放行）。
 
 #### 4.1 GitHub Actions 流水线扩展
 
@@ -192,7 +194,7 @@ evalia/
 
 #### 4.2 文档更新
 
-- 更新 [ARCHITECTURE.md](../ARCHITECTURE.md)、[README.md](../README.md) 与 [README.zh-CN.md](../README.zh-CN.md)，补充客户端下载安装说明、自托管内网/HTTPS 注意事项及本地开发调试指南。
+- ✅ 已完成：更新 [ARCHITECTURE.md](../ARCHITECTURE.md)、[README.md](../README.md) 与 [README.zh-CN.md](../README.zh-CN.md)，补充客户端下载安装说明、自托管内网/HTTPS 注意事项及本地开发调试指南。
 
 ---
 
@@ -209,7 +211,7 @@ evalia/
 
 ## 5. 执行里程碑
 
-1. **Milestone 1 — 后端协议与共享 SDK**：Drizzle 迁移 + Better Auth `bearer()` + `/api/client/*` 认证与扫码配对 + Web 绑定弹窗 + `packages/sdk` 及单元测试。
-2. **Milestone 2 — 桌面端 Tauri v2 (`apps/desktop`)**：Rust 主进程（托盘/快捷键/深链/通知/自动更新）+ 本地多实例/快捕/离线 UI + 远程 WebView 桥接。
-3. **Milestone 3 — 移动端 Expo (`apps/mobile`)**：Expo Router 核心学习闭环 + `expo-sqlite` 离线引擎与 `@evalia/core` 集成 + 扫码配对/OAuth + 本地通知 + Share Intent。
-4. **Milestone 4 — CI/CD 发布流水线与文档**：`release-clients.yml`、`eas.json`、`ci.yml` 集成及 README/架构文档更新。
+1. ✅ **Milestone 1 — 后端协议与共享 SDK**（已完成）：Drizzle 迁移 + Better Auth `bearer()` + `/api/client/*` 认证与扫码配对 + Web 绑定弹窗 + `packages/sdk` 及单元测试。
+2. ✅ **Milestone 2 — 桌面端 Tauri v2 (`apps/desktop`)**（已完成）：Rust 主进程（托盘/快捷键/深链/通知/自动更新）+ 本地多实例/快捕/离线 UI + 远程 WebView 桥接。
+3. ✅ **Milestone 3 — 移动端 Expo (`apps/mobile`)**（已完成）：Expo Router 核心学习闭环 + `expo-sqlite` 离线引擎与 `@evalia/core` 集成 + 扫码配对/OAuth + 本地通知 + Share Intent。
+4. ✅ **Milestone 4 — CI/CD 发布流水线与文档**（已完成）：`release-clients.yml`、`eas.json`、`ci.yml` 集成及 README/架构文档更新。

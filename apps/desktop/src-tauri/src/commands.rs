@@ -465,21 +465,22 @@ pub async fn handle_incoming_deep_link(app: &AppHandle, raw_uri: &str) {
             handle_pairing_deep_link(app, &params).await;
         }
         ("open", _) => {
-            let relative_path = if let Some(subject_id) = params.get("subject").filter(|s| !s.is_empty()) {
-                let base = format!("/subjects/{}", urlencoding_segment(subject_id));
-                if let Some(node_id) = params.get("node").filter(|n| !n.is_empty()) {
-                    format!("{base}?node={}", urlencoding_segment(node_id))
+            let relative_path =
+                if let Some(subject_id) = params.get("subject").filter(|s| !s.is_empty()) {
+                    let base = format!("/subjects/{}", urlencoding_segment(subject_id));
+                    if let Some(node_id) = params.get("node").filter(|n| !n.is_empty()) {
+                        format!("{base}?node={}", urlencoding_segment(node_id))
+                    } else {
+                        base
+                    }
+                } else if let Some(path) = params
+                    .get("path")
+                    .filter(|p| p.starts_with('/') && !p.starts_with("//"))
+                {
+                    path.clone()
                 } else {
-                    base
-                }
-            } else if let Some(path) = params
-                .get("path")
-                .filter(|p| p.starts_with('/') && !p.starts_with("//"))
-            {
-                path.clone()
-            } else {
-                "/".to_string()
-            };
+                    "/".to_string()
+                };
 
             if let Some(active_id) = store::load_active_instance_id(app) {
                 let _ = workspace::open_workspace_window(app, &active_id, &relative_path).await;
@@ -524,7 +525,8 @@ async fn handle_oauth_callback_deep_link(app: &AppHandle, params: &HashMap<Strin
             "evalia://notice",
             DesktopDeepLinkNotice {
                 kind: "oauth_error".to_string(),
-                message: "No pending desktop OAuth session found. Please retry sign-in.".to_string(),
+                message: "No pending desktop OAuth session found. Please retry sign-in."
+                    .to_string(),
             },
         );
         return;
@@ -591,8 +593,14 @@ async fn handle_oauth_callback_deep_link(app: &AppHandle, params: &HashMap<Strin
         return;
     };
     let user = session.get("user").cloned().unwrap_or_else(|| json!({}));
-    let user_email = user.get("email").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let user_name = user.get("name").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let user_email = user
+        .get("email")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let user_name = user
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
 
     let _ = secrets::store_token(app, &pending.instance_id, token);
     if let Ok(mut hydrated) = runtime.hydrated_tokens.lock() {
@@ -693,8 +701,14 @@ async fn handle_pairing_deep_link(app: &AppHandle, params: &HashMap<String, Stri
         return;
     };
     let user = session.get("user").cloned().unwrap_or_else(|| json!({}));
-    let user_email = user.get("email").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let user_name = user.get("name").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let user_email = user
+        .get("email")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let user_name = user
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
 
     let bootstrap_json = runtime
         .http
@@ -703,7 +717,7 @@ async fn handle_pairing_deep_link(app: &AppHandle, params: &HashMap<String, Stri
         .send()
         .await
         .ok()
-        .and_then(|r| if r.status().is_success() { Some(r) } else { None });
+        .filter(|r| r.status().is_success());
     let bootstrap = match bootstrap_json {
         Some(r) => r.json::<serde_json::Value>().await.ok(),
         None => None,
@@ -812,10 +826,7 @@ pub async fn poll_due_status_and_notify(
         .await
         .map_err(|e| format!("Invalid practice queue JSON: {e}"))?;
 
-    let due_count = body
-        .get("totalDue")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0) as usize;
+    let due_count = body.get("totalDue").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let next_due_at = body
         .get("queue")
         .and_then(|v| v.as_array())
@@ -867,7 +878,10 @@ pub async fn poll_due_status_and_notify(
             } else {
                 (
                     format!("Evalia 复习提醒 — {due_count} 张卡片待复习"),
-                    format!("实例「{}」当前有 {due_count} 张 FSRS 复习卡片已到期。", instance.name),
+                    format!(
+                        "实例「{}」当前有 {due_count} 张 FSRS 复习卡片已到期。",
+                        instance.name
+                    ),
                 )
             };
 
