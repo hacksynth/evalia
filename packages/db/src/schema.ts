@@ -114,6 +114,11 @@ export const ssoPresetEnum = pgEnum("sso_preset", [
   "casdoor",
 ]);
 
+export const clientAuthCodeKindEnum = pgEnum("client_auth_code_kind", [
+  "oauth_handoff",
+  "qr_pairing",
+]);
+
 // =============================================================================
 // JSONB Domain Payload Types
 // =============================================================================
@@ -773,4 +778,29 @@ export const ssoProviders = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("sso_providers_enabled_idx").on(table.isEnabled)],
+);
+
+// =============================================================================
+// 11. Multi-Client Auth Handoff & QR Pairing Codes (Desktop / Mobile)
+// =============================================================================
+
+export const clientAuthCodes = pgTable(
+  "client_auth_codes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    codeHash: text("code_hash").notNull().unique(),
+    kind: clientAuthCodeKindEnum("kind").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeChallenge: text("code_challenge"),
+    deviceLabel: text("device_label"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("client_auth_codes_user_idx").on(table.userId),
+    index("client_auth_codes_expires_idx").on(table.expiresAt),
+  ],
 );

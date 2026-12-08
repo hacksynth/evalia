@@ -14,6 +14,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  QrCode,
   RefreshCw,
   Settings,
   Sun,
@@ -22,6 +23,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ClientPairingModal } from "@/components/client-pairing-modal";
 import { LogoMark } from "@/components/logo-mark";
 import { usePwa } from "@/components/pwa-provider";
 import { useTheme } from "@/components/theme-provider";
@@ -41,6 +43,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const { theme, toggleTheme } = useTheme();
   const { isOnline, canInstall, pendingSyncCount, syncing, promptInstall, triggerSync } = usePwa();
   const [collapsed, setCollapsed] = useState(false);
+  const [pairingOpen, setPairingOpen] = useState(false);
 
   const navItems = [
     { href: "/", label: t("nav.today"), icon: LayoutDashboard },
@@ -123,6 +126,15 @@ export function AppShell({ user, children }: AppShellProps) {
               </div>
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setPairingOpen(true)}
+            className="nav-item w-full cursor-pointer bg-transparent text-left"
+            title={collapsed ? t("settings.connectClient") : undefined}
+          >
+            <QrCode size={15} className="shrink-0" />
+            {!collapsed && <span className="truncate">{t("settings.connectClient")}</span>}
+          </button>
           {!user.isLocalSingleUser && (
             <button
               type="button"
@@ -232,6 +244,7 @@ export function AppShell({ user, children }: AppShellProps) {
           })}
         </nav>
       </div>
+      <ClientPairingModal open={pairingOpen} onClose={() => setPairingOpen(false)} />
     </div>
   );
 }

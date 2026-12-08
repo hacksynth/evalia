@@ -3,9 +3,10 @@ import { accounts, db, sessions, systemSettings, users, verifications } from "@e
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth, type GenericOAuthConfig } from "better-auth/plugins";
+import { bearer, genericOAuth, type GenericOAuthConfig } from "better-auth/plugins";
 import { count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
+import { getTrustedDesktopOrigins } from "@/server/client-cors";
 import { listRuntimeOidcProviders, type RuntimeOidcProviderConfig } from "@/server/oidc";
 
 export type EvaliaAuthMode = "standard" | "local_single_user";
@@ -118,18 +119,22 @@ function toGenericOAuthConfigs(oidcList: RuntimeOidcProviderConfig[]): GenericOA
 
 function createAuthInstance(oidcList: RuntimeOidcProviderConfig[]) {
   const genericConfigs = toGenericOAuthConfigs(oidcList);
-  const plugins =
-    genericConfigs.length > 0
-      ? [genericOAuth({ config: genericConfigs }), nextCookies()]
-      : [nextCookies()];
+  const plugins = [
+    ...(genericConfigs.length > 0 ? [genericOAuth({ config: genericConfigs })] : []),
+    bearer(),
+    nextCookies(),
+  ];
+
+  const baseURL =
+    process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
   return betterAuth({
     // Production startup refuses missing/placeholder secrets (see instrumentation.ts);
     // the fallback only applies to local development.
     secret:
       process.env.BETTER_AUTH_SECRET ?? "evalia-dev-secret-change-in-production-32chars",
-    baseURL:
-      process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+    baseURL,
+    trustedOrigins: [baseURL, ...getTrustedDesktopOrigins()],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {

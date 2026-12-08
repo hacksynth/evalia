@@ -1,10 +1,11 @@
 "use client";
 
 import type { OidcProviderPreset, OidcProviderPublicInfo } from "@evalia/core";
-import { Building2, CheckCircle2, HardDrive, Plus, Trash2, XCircle, Zap } from "lucide-react";
+import { Building2, CheckCircle2, HardDrive, Plus, QrCode, Trash2, XCircle, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ClientPairingModal } from "@/components/client-pairing-modal";
 import { useTheme } from "@/components/theme-provider";
 import type { OAuthProviderId } from "@/server/auth";
 import type { PublicParserConfig } from "@/server/parser-config";
@@ -101,6 +102,7 @@ export function SettingsClient({
 
   const [allowSignup, setAllowSignup] = useState(initialAllowSignup);
   const [savingAdmin, setSavingAdmin] = useState(false);
+  const [pairingModalOpen, setPairingModalOpen] = useState(false);
 
   // Advanced Document Parsers (v0.2)
   const [parserCfg, setParserCfg] = useState<PublicParserConfig>(initialParserConfig);
@@ -1240,6 +1242,23 @@ export function SettingsClient({
         )}
       </section>
 
+      {/* 6.5. Desktop & Mobile Client Pairing */}
+      <section className="feature-card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="type-mono-eyebrow mb-1">MULTI-CLIENT</div>
+          <h2 className="type-heading-md m-0">{t("clientsTitle")}</h2>
+          <p className="mt-1 text-[13px] text-[var(--color-body)]">{t("clientsDesc")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPairingModalOpen(true)}
+          className="btn btn-primary btn-sm"
+        >
+          <QrCode size={14} />
+          <span>{t("connectClient")}</span>
+        </button>
+      </section>
+
       {/* 7. Admin Self-Hosting Access Control */}
       {isAdmin && (
         <section className="feature-card flex items-center justify-between gap-4">
@@ -1261,6 +1280,7 @@ export function SettingsClient({
           </label>
         </section>
       )}
+      <ClientPairingModal open={pairingModalOpen} onClose={() => setPairingModalOpen(false)} />
     </div>
   );
 }

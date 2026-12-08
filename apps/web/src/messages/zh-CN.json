@@ -118,6 +118,26 @@
     "ssoAllowedDomains": "允许的邮箱域名（可选，逗号分隔）",
     "ssoAutoProvision": "首次 SSO 登录时自动创建账号",
     "ssoTestDiscovery": "测试 OIDC 发现文档",
-    "ssoAddProvider": "添加 OIDC SSO"
+    "ssoAddProvider": "添加 OIDC SSO",
+    "clientsTitle": "桌面端与移动端连接",
+    "clientsDesc": "生成一次性二维码或 6 位配对短码，将 Evalia 桌面端或移动端 App 快速绑定到当前账号。",
+    "connectClient": "连接客户端 / 扫码登录"
+  },
+  "clientPairing": {
+    "eyebrow": "多端扫码配对",
+    "title": "连接桌面端或移动端客户端",
+    "description": "使用 Evalia 移动端 App 扫描下方二维码，或在桌面端 / 移动端输入 6 位一次性配对短码即可一键登录当前实例。",
+    "qrAlt": "Evalia 客户端配对二维码",
+    "qrUnavailable": "当前服务器地址暂无法生成二维码，请使用下方 6 位短码配对。",
+    "shortCodeLabel": "6 位一次性配对短码",
+    "expiresIn": "{time} 后过期",
+    "expired": "配对码已过期",
+    "copy": "复制",
+    "copied": "已复制",
+    "refresh": "刷新配对码",
+    "close": "关闭",
+    "mobileHint": "移动端扫码直连",
+    "desktopHint": "桌面端输入短码",
+    "generateError": "生成配对码失败，请稍后重试。"
   }
 }

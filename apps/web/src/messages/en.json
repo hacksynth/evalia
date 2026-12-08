@@ -118,6 +118,26 @@
     "ssoAllowedDomains": "Allowed Email Domains (optional, comma-separated)",
     "ssoAutoProvision": "Auto-provision new accounts on first SSO login",
     "ssoTestDiscovery": "Test Discovery",
-    "ssoAddProvider": "Add OIDC Provider"
+    "ssoAddProvider": "Add OIDC Provider",
+    "clientsTitle": "Desktop & Mobile Clients",
+    "clientsDesc": "Pair the Evalia Desktop or Mobile app with this instance using a one-time QR code or 6-character pairing code.",
+    "connectClient": "Connect Client / QR Login"
+  },
+  "clientPairing": {
+    "eyebrow": "CLIENT PAIRING",
+    "title": "Connect Desktop or Mobile App",
+    "description": "Scan this QR code with the Evalia mobile app, or enter the 6-character short code in the desktop/mobile client to sign in instantly.",
+    "qrAlt": "Evalia client pairing QR code",
+    "qrUnavailable": "QR code unavailable for this server URL. Use the short code below.",
+    "shortCodeLabel": "One-time pairing code",
+    "expiresIn": "Expires in {time}",
+    "expired": "Code expired",
+    "copy": "Copy",
+    "copied": "Copied",
+    "refresh": "Refresh Code",
+    "close": "Close",
+    "mobileHint": "Scan QR on iOS / Android",
+    "desktopHint": "Enter code on Desktop",
+    "generateError": "Failed to generate pairing code. Please try again."
   }
 }
