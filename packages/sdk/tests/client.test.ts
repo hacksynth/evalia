@@ -275,3 +275,88 @@ test("EvaliaClient uploads multipart source files without overriding Content-Typ
   assert.equal(bodyValue.get("title"), "Notes");
   assert.equal(bodyValue.get("parserMode"), "auto");
 });
+
+test("importSource queues with Prefer: respond-async and waits for the job", async () => {
+  const calls: Array<{ url: string; method: string; prefer: string | null }> = [];
+  let polls = 0;
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({
+      url,
+      method: init?.method ?? "GET",
+      prefer: new Headers(init?.headers).get("prefer"),
+    });
+    if (url.endsWith("/sources")) {
+      return jsonResponse(
+        {
+          source: { id: "src-1", title: "Notes", parserId: "auto", parseStatus: "pending" },
+          job: { id: "job-1", status: "queued" },
+        },
+        202,
+      );
+    }
+    polls += 1;
+    return jsonResponse({
+      job: {
+        id: "job-1",
+        jobType: "parse_source",
+        status: polls < 2 ? "running" : "completed",
+        progress: polls < 2 ? 50 : 100,
+        progressMessage: null,
+        attempts: 1,
+        maxAttempts: 3,
+        result: polls < 2 ? null : { sourceId: "src-1", parserId: "markdown", chunkCount: 4, embeddedCount: 4 },
+        errorMessage: null,
+        createdAt: "",
+        updatedAt: "",
+      },
+    });
+  };
+  const client = new EvaliaClient({ baseUrl: "http://192.168.1.50:3000", fetch: mockFetch });
+  const seen: number[] = [];
+  const res = await client.importSource(
+    "sub-1",
+    { text: "hello" },
+    { intervalMs: 1, onProgress: (job) => seen.push(job.progress) },
+  );
+  assert.equal(calls[0]!.prefer, "respond-async");
+  assert.equal(res.source.id, "src-1");
+  assert.equal(res.source.parseStatus, "ready");
+  assert.equal(res.parserId, "markdown");
+  assert.equal(res.chunkCount, 4);
+  assert.deepEqual(seen, [50, 100]);
+});
+
+test("runConceptTreeGeneration returns sync results as is and throws when the job fails", async () => {
+  const sync = new EvaliaClient({
+    baseUrl: "http://192.168.1.50:3000",
+    fetch: async () => jsonResponse({ insertedCount: 3, nodes: [] }, 201),
+  });
+  assert.equal((await sync.runConceptTreeGeneration("sub-1")).insertedCount, 3);
+
+  const failing = new EvaliaClient({
+    baseUrl: "http://192.168.1.50:3000",
+    fetch: async (input) =>
+      String(input).endsWith("/tree/generate")
+        ? jsonResponse({ job: { id: "job-2", status: "queued" } }, 202)
+        : jsonResponse({
+            job: {
+              id: "job-2",
+              jobType: "generate_concept_tree",
+              status: "failed",
+              progress: 0,
+              progressMessage: null,
+              attempts: 3,
+              maxAttempts: 3,
+              result: null,
+              errorMessage: "model unavailable",
+              createdAt: "",
+              updatedAt: "",
+            },
+          }),
+  });
+  await assert.rejects(
+    failing.runConceptTreeGeneration("sub-1", undefined, { intervalMs: 1 }),
+    (err: unknown) => err instanceof EvaliaApiError && err.message === "model unavailable",
+  );
+});

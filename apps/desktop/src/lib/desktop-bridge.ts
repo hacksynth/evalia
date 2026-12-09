@@ -1,3 +1,4 @@
+import type { ImportSourceResponse, QueuedSourceImportResponse } from "@evalia/sdk";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
@@ -263,14 +264,10 @@ export async function proxyHttpRequest(request: ProxyHttpRequest): Promise<Proxy
   return invoke<ProxyHttpResponse>("proxy_http_request", { request });
 }
 
+/** Returns the finished import, or `{ source, job }` when `preferAsync` was set and the server queued it. */
 export async function uploadNativeSourceFile(
   input: NativeUploadFileInput,
-): Promise<{
-  source: { id: string; title: string };
-  parserId: string;
-  chunkCount: number;
-  embeddedCount: number;
-}> {
+): Promise<ImportSourceResponse | QueuedSourceImportResponse> {
   return invoke("upload_native_source_file", { input });
 }
 

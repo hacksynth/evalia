@@ -378,6 +378,10 @@ pub async fn upload_native_source_file(
         .timeout(Duration::from_secs(180))
         .multipart(form);
 
+    if input.prefer_async {
+        req = req.header("Prefer", "respond-async");
+    }
+
     if let Some(token) = secrets::load_token(&app, &instance.id) {
         req = req.bearer_auth(token);
     }

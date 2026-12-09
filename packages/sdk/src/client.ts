@@ -12,6 +12,9 @@ import { buildClientOAuthStartUrl } from "./pkce.ts";
 import type {
   AnalyticsOverviewResponse,
   BackgroundJob,
+  ConceptTreeGenerationResult,
+  QueuedJobResponse,
+  WaitForJobOptions,
   ClientAuthSession,
   ClientBootstrapInfo,
   ClientSessionResponse,
@@ -468,6 +471,44 @@ export class EvaliaClient {
     );
   }
 
+  /**
+   * Asks the server to generate the tree on its background worker. Returns `{ job }` (HTTP 202) when it
+   * was queued; servers without the worker answer with the finished result instead.
+   */
+  async queueConceptTreeGeneration(
+    subjectId: string,
+    options?: { replaceExisting?: boolean; goalOverride?: string },
+  ): Promise<QueuedJobResponse | ConceptTreeGenerationResult> {
+    return this.requestJson<QueuedJobResponse | ConceptTreeGenerationResult>(
+      `/api/subjects/${encodeURIComponent(subjectId)}/tree/generate`,
+      {
+        method: "POST",
+        body: options ?? {},
+        headers: { Prefer: "respond-async" },
+        timeoutMs: 120_000,
+      },
+    );
+  }
+
+  /**
+   * Generates the concept tree, using the background worker when the server has one, and resolves once
+   * the tree is written. Throws if the job fails.
+   */
+  async runConceptTreeGeneration(
+    subjectId: string,
+    options?: { replaceExisting?: boolean; goalOverride?: string },
+    wait: WaitForJobOptions = {},
+  ): Promise<ConceptTreeGenerationResult> {
+    const res = await this.queueConceptTreeGeneration(subjectId, options);
+    if (!isQueuedJobResponse(res)) return res;
+    const job = await this.waitForJobSuccess(res.job.id, wait);
+    const result = job.result ?? {};
+    return {
+      insertedCount: Number(result.insertedCount ?? 0),
+      nodeCount: typeof result.nodeCount === "number" ? result.nodeCount : undefined,
+    };
+  }
+
   // ===========================================================================
   // 3. Sources & Quick Capture Imports
   // ===========================================================================
@@ -520,6 +561,80 @@ export class EvaliaClient {
     );
   }
 
+  /** Same as `uploadSourceFile`, but asks the server to parse the file on its background worker. */
+  async queueSourceUpload(
+    subjectId: string,
+    input: {
+      file: UploadableFile;
+      filename?: string;
+      title?: string;
+      parserMode?: PdfParserMode;
+    },
+  ): Promise<QueuedSourceImportResponse | ImportSourceResponse> {
+    return this.requestJson<QueuedSourceImportResponse | ImportSourceResponse>(
+      `/api/subjects/${encodeURIComponent(subjectId)}/sources`,
+      {
+        method: "POST",
+        formData: buildSourceFormData(input),
+        headers: { Prefer: "respond-async" },
+        timeoutMs: 180_000,
+      },
+    );
+  }
+
+  /**
+   * Imports a URL, pasted text, or file, using the background worker when the server has one, and resolves
+   * with the finished import. Throws if parsing fails.
+   */
+  async importSource(
+    subjectId: string,
+    input:
+      | { url: string; title?: string }
+      | { text: string; title?: string }
+      | { file: UploadableFile; filename?: string; title?: string; parserMode?: PdfParserMode },
+    wait: WaitForJobOptions = {},
+  ): Promise<ImportSourceResponse> {
+    const res =
+      "file" in input
+        ? await this.queueSourceUpload(subjectId, input)
+        : await this.queueSourceImport(subjectId, input);
+    return this.finishSourceImport(res, wait);
+  }
+
+  /**
+   * Turns a queued import (HTTP 202) into the finished import by waiting for its job. A response that is
+   * already finished is returned as is.
+   */
+  async finishSourceImport(
+    res: QueuedSourceImportResponse | ImportSourceResponse,
+    wait: WaitForJobOptions = {},
+  ): Promise<ImportSourceResponse> {
+    if (!isQueuedJobResponse(res)) return res;
+    const job = await this.waitForJobSuccess(res.job.id, wait);
+    const result = job.result ?? {};
+    return {
+      source: { ...res.source, parseStatus: "ready" },
+      parserId: typeof result.parserId === "string" ? result.parserId : (res.source.parserId ?? "auto"),
+      chunkCount: Number(result.chunkCount ?? 0),
+      embeddedCount: Number(result.embeddedCount ?? 0),
+    };
+  }
+
+  /** Waits for a job and throws an `EvaliaApiError` carrying the job's error when it does not complete. */
+  async waitForJobSuccess(jobId: string, wait: WaitForJobOptions = {}): Promise<BackgroundJob> {
+    const job = await this.waitForJob(jobId, wait);
+    if (job.status !== "completed") {
+      throw new EvaliaApiError({
+        message: job.errorMessage || `Job ${job.status}`,
+        status: 0,
+        code: "server_error",
+        retryable: false,
+        details: job,
+      });
+    }
+    return job;
+  }
+
   async getJob(jobId: string, signal?: AbortSignal): Promise<BackgroundJob> {
     const data = await this.requestJson<{ job: BackgroundJob }>(
       `/api/jobs/${encodeURIComponent(jobId)}`,
@@ -529,15 +644,7 @@ export class EvaliaClient {
   }
 
   /** Polls a background job until it completes, fails, or is cancelled. */
-  async waitForJob(
-    jobId: string,
-    options: {
-      intervalMs?: number;
-      timeoutMs?: number;
-      signal?: AbortSignal;
-      onProgress?: (job: BackgroundJob) => void;
-    } = {},
-  ): Promise<BackgroundJob> {
+  async waitForJob(jobId: string, options: WaitForJobOptions = {}): Promise<BackgroundJob> {
     const intervalMs = options.intervalMs ?? 2000;
     const deadline = Date.now() + (options.timeoutMs ?? 15 * 60_000);
     for (;;) {
@@ -568,25 +675,11 @@ export class EvaliaClient {
       parserMode?: PdfParserMode;
     },
   ): Promise<ImportSourceResponse> {
-    const formData = new FormData();
-    if (typeof Blob !== "undefined" && input.file instanceof Blob) {
-      formData.append("file", input.file, input.filename ?? "upload");
-    } else {
-      // React Native FormData accepts `{ uri, name, type }` file descriptors
-      formData.append("file", input.file as unknown as Blob);
-    }
-    if (input.title?.trim()) {
-      formData.append("title", input.title.trim());
-    }
-    if (input.parserMode) {
-      formData.append("parserMode", input.parserMode);
-    }
-
     return this.requestJson<ImportSourceResponse>(
       `/api/subjects/${encodeURIComponent(subjectId)}/sources`,
       {
         method: "POST",
-        formData,
+        formData: buildSourceFormData(input),
         timeoutMs: 180_000,
       },
     );
@@ -821,4 +914,34 @@ export class EvaliaClient {
     const suffix = subjectId ? `?subjectId=${encodeURIComponent(subjectId)}` : "";
     return this.requestJson<AnalyticsOverviewResponse>(`/api/analytics${suffix}`, { signal });
   }
+}
+
+/** True for an HTTP 202 body that says the work was queued as a background job. */
+export function isQueuedJobResponse<T extends object>(
+  res: T | QueuedJobResponse,
+): res is Extract<T, QueuedJobResponse> | QueuedJobResponse {
+  const job = (res as { job?: unknown }).job;
+  return typeof job === "object" && job !== null && typeof (job as { id?: unknown }).id === "string";
+}
+
+function buildSourceFormData(input: {
+  file: UploadableFile;
+  filename?: string;
+  title?: string;
+  parserMode?: PdfParserMode;
+}): FormData {
+  const formData = new FormData();
+  if (typeof Blob !== "undefined" && input.file instanceof Blob) {
+    formData.append("file", input.file, input.filename ?? "upload");
+  } else {
+    // React Native FormData accepts `{ uri, name, type }` file descriptors
+    formData.append("file", input.file as unknown as Blob);
+  }
+  if (input.title?.trim()) {
+    formData.append("title", input.title.trim());
+  }
+  if (input.parserMode) {
+    formData.append("parserMode", input.parserMode);
+  }
+  return formData;
 }
