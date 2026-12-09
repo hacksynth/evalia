@@ -3,7 +3,7 @@
 > **Evalia** — Open-source AI-native platform for learning, spaced practice, and exams.  
 > 开源的 AI 原生「学、练、考」一体化平台。
 
-- **Status**: v0.3 Implemented (Phase 1 + v0.1 Closed Loop + v0.2 Self-Hosting & Interop + v0.3 CAT Diagnostics, Sharing & Templates, Mobile PWA Offline Sync, and Enterprise/Campus OIDC SSO Complete)
+- **Status**: v0.4 Implemented (Phase 1 + v0.1 Closed Loop + v0.2 Self-Hosting & Interop + v0.3 CAT Diagnostics, Sharing & Templates, Mobile PWA Offline Sync, and Enterprise/Campus OIDC SSO + v0.4 Security Hardening & Native Desktop/Mobile Clients Complete)
 - **License**: Apache-2.0
 - **Repository**: `git@github.com:hacksynth/evalia.git`
 
