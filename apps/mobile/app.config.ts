@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Evalia",
   slug: "evalia",
-  version: "0.4.1",
+  version: "0.5.0",
   orientation: "portrait",
   scheme: "evalia",
   userInterfaceStyle: "automatic",

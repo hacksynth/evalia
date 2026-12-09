@@ -1,6 +1,6 @@
 [package]
 name = "evalia-desktop"
-version = "0.4.1"
+version = "0.5.0"
 description = "Evalia Desktop Client (Tauri v2)"
 authors = ["Evalia Contributors"]
 license = "Apache-2.0"

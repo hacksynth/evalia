@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+Server and clients (desktop + Android). Long-running AI work moves to a background job queue.
+
 ### Added
 - Background job worker: the web process now consumes the Postgres `background_jobs` queue (`FOR UPDATE SKIP LOCKED`) with configurable concurrency, lock heartbeats, exponential-backoff retries and recovery of jobs left running by a crashed or redeployed process. Configure with `EVALIA_WORKER_MODE`, `EVALIA_WORKER_CONCURRENCY`, `EVALIA_WORKER_POLL_MS` and `EVALIA_JOB_STALE_SECONDS`.
 - Source import can run in the background: send `Prefer: respond-async` (or `?async=1`) to `POST /api/subjects/:id/sources` to get `202` with a job id, then poll the new `GET /api/jobs/:jobId`. Requests without it still parse inline, so 0.4.x clients are unaffected. The web workspace uses the async path, so large PDFs no longer hold the upload request open.
