@@ -91,7 +91,8 @@ async function runMigrations(): Promise<void> {
 
 /**
  * Next.js server boot hook: validates production secrets, warns about unsafe auth modes,
- * and (when EVALIA_AUTO_MIGRATE=true) applies pending Drizzle migrations before serving traffic.
+ * (when EVALIA_AUTO_MIGRATE=true) applies pending Drizzle migrations before serving traffic,
+ * and starts the in-process background job worker unless EVALIA_WORKER_MODE=off.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") {
@@ -101,4 +102,7 @@ export async function register() {
   await assertProductionSecrets();
   warnLocalSingleUserMode();
   await runMigrations();
+
+  const { startJobWorker } = await import("@/server/jobs/worker");
+  startJobWorker();
 }

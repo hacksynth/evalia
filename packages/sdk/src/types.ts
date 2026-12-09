@@ -211,6 +211,28 @@ export interface ImportSourceResponse {
   embeddedCount: number;
 }
 
+export type BackgroundJobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+/** Returned with HTTP 202 when a source import was queued (`async: true`). */
+export interface QueuedSourceImportResponse {
+  source: SourceDocument;
+  job: { id: string; status: BackgroundJobStatus };
+}
+
+export interface BackgroundJob {
+  id: string;
+  jobType: string;
+  status: BackgroundJobStatus;
+  progress: number;
+  progressMessage: string | null;
+  attempts: number;
+  maxAttempts: number;
+  result: Record<string, unknown> | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TutorThread {
   id: string;
   subjectId: string;

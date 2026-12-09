@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "./client.ts";
 import { backgroundJobs } from "./schema.ts";
 
@@ -84,13 +84,23 @@ export async function completeJob(jobId: string, result?: Record<string, unknown
     .where(eq(backgroundJobs.id, jobId));
 }
 
-export async function failJob(jobId: string, errorMessage: string, retryAfterSeconds?: number) {
+export type FailJobOutcome = "queued" | "failed" | "missing";
+
+/**
+ * Records a failed attempt. When retryAfterSeconds is given and attempts remain, the job goes
+ * back to the queue after that delay; otherwise it is marked failed for good.
+ */
+export async function failJob(
+  jobId: string,
+  errorMessage: string,
+  retryAfterSeconds?: number,
+): Promise<FailJobOutcome> {
   const [existing] = await db
     .select()
     .from(backgroundJobs)
     .where(eq(backgroundJobs.id, jobId));
 
-  if (!existing) return;
+  if (!existing) return "missing";
 
   const shouldRetry = existing.attempts < existing.maxAttempts && retryAfterSeconds !== undefined;
 
@@ -107,4 +117,59 @@ export async function failJob(jobId: string, errorMessage: string, retryAfterSec
       updatedAt: new Date(),
     })
     .where(eq(backgroundJobs.id, jobId));
+
+  return shouldRetry ? "queued" : "failed";
+}
+
+/** Refreshes the lock of a running job so the stale-lock reaper leaves it alone. */
+export async function touchJobLock(jobId: string, workerId: string) {
+  await db.execute(sql`
+    UPDATE background_jobs
+    SET locked_at = NOW(), updated_at = NOW()
+    WHERE id = ${jobId} AND status = 'running' AND locked_by = ${workerId}
+  `);
+}
+
+export interface ReclaimedJob {
+  id: string;
+  jobType: string;
+  payload: Record<string, unknown>;
+  userId: string | null;
+  status: "queued" | "failed";
+}
+
+/**
+ * Returns jobs whose worker vanished (crash, OOM kill, redeploy) to the queue, or fails them
+ * when they have used all their attempts. A job counts as abandoned once its lock has not been
+ * refreshed for staleAfterSeconds.
+ */
+export async function reclaimStaleJobs(staleAfterSeconds: number): Promise<ReclaimedJob[]> {
+  const result = await db.execute(sql`
+    UPDATE background_jobs
+    SET status = CASE WHEN attempts >= max_attempts THEN 'failed'::job_status ELSE 'queued'::job_status END,
+        error_message = COALESCE(error_message, 'Worker stopped before finishing the job'),
+        locked_at = NULL,
+        locked_by = NULL,
+        updated_at = NOW()
+    WHERE status = 'running'
+      AND locked_at < NOW() - make_interval(secs => ${staleAfterSeconds})
+    RETURNING id, job_type, payload, user_id, status
+  `);
+
+  return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+    id: String(row.id),
+    jobType: String(row.job_type),
+    payload: (row.payload as Record<string, unknown> | null) ?? {},
+    userId: (row.user_id as string | null) ?? null,
+    status: row.status === "failed" ? "failed" : "queued",
+  }));
+}
+
+/** Reads a job owned by the given user, or null when it does not exist or belongs to someone else. */
+export async function getJobForUser(jobId: string, userId: string) {
+  const [job] = await db
+    .select()
+    .from(backgroundJobs)
+    .where(and(eq(backgroundJobs.id, jobId), eq(backgroundJobs.userId, userId)));
+  return job ?? null;
 }

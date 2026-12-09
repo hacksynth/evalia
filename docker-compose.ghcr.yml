@@ -40,6 +40,10 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-evalia}:${POSTGRES_PASSWORD:-evalia}@postgres:5432/${POSTGRES_DB:-evalia}
       EVALIA_AUTO_MIGRATE: ${EVALIA_AUTO_MIGRATE:-true}
+      EVALIA_WORKER_MODE: ${EVALIA_WORKER_MODE:-inline}
+      EVALIA_WORKER_CONCURRENCY: ${EVALIA_WORKER_CONCURRENCY:-2}
+      EVALIA_WORKER_POLL_MS: ${EVALIA_WORKER_POLL_MS:-2000}
+      EVALIA_JOB_STALE_SECONDS: ${EVALIA_JOB_STALE_SECONDS:-300}
       EVALIA_STORAGE_DIR: /data/uploads
     volumes:
       - evalia_uploads:/data/uploads

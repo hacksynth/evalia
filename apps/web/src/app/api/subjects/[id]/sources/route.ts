@@ -1,12 +1,22 @@
-import { db, sourceChunks, sources, subjects } from "@evalia/db";
-import { chunkParsedSections } from "@evalia/parsers";
+import { db, enqueueJob, sources, subjects } from "@evalia/db";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
-import { parseSourceDocument, type PdfParserMode } from "@/server/parser-config";
-import { embedTextsForUser } from "@/server/rag";
+import type { PdfParserMode } from "@/server/parser-config";
 import { enforceAiRateLimit } from "@/server/rate-limit";
+import { ingestSource, markSourceFailed } from "@/server/source-ingest";
 import { deleteUploadedFile, saveUploadedFile } from "@/server/storage";
+
+/**
+ * Clients opt into background parsing with `Prefer: respond-async` (RFC 7240) or `?async=1`.
+ * Without it the request parses inline as before, so already-shipped 0.4.x clients keep working.
+ */
+function wantsAsync(request: Request): boolean {
+  const prefer = request.headers.get("prefer")?.toLowerCase() ?? "";
+  if (prefer.split(/[,;]/).some((token) => token.trim() === "respond-async")) return true;
+  const flag = new URL(request.url).searchParams.get("async");
+  return flag === "1" || flag === "true";
+}
 
 function inferSourceType(
   filename: string,
@@ -65,6 +75,7 @@ export async function POST(
   }
 
   const contentType = request.headers.get("content-type") ?? "";
+  const asyncMode = wantsAsync(request);
   let sourceRecordId: string | null = null;
 
   try {
@@ -144,87 +155,41 @@ export async function POST(
         byteSize,
         contentHash,
         parserId: requestedParserMode ?? "auto",
-        parseStatus: "processing",
+        parseStatus: asyncMode ? "pending" : "processing",
       })
       .returning();
 
     sourceRecordId = created!.id;
 
-    const { parserId, document: parsedDoc } = await parseSourceDocument({
-      userId: user.id,
-      sourceType,
-      requestedParserMode,
-      buffer,
-      url: sourceUrl ?? undefined,
-      filename: originalFilename ?? title,
-      mimeType: mimeType ?? undefined,
-      language: subject.language,
-    });
-
-    const chunks = chunkParsedSections(parsedDoc.sections, {
-      maxChars: 1400,
-      overlapChars: 180,
-    });
-
-    const { embeddings, fingerprint } = await embedTextsForUser(
-      user.id,
-      chunks.map((c) => c.content),
-    );
-
-    if (chunks.length > 0) {
-      await db.insert(sourceChunks).values(
-        chunks.map((chunk, idx) => ({
+    if (asyncMode) {
+      const job = await enqueueJob({
+        userId: user.id,
+        jobType: "parse_source",
+        payload: {
           sourceId: created!.id,
-          subjectId,
-          chunkIndex: chunk.chunkIndex,
-          content: chunk.content,
-          tokenCount: chunk.tokenCount,
-          metadata: chunk.metadata,
-          embedding: embeddings[idx] ?? null,
-        })),
+          ...(requestedParserMode ? { parserMode: requestedParserMode } : {}),
+          // Pasted notes are not written to storage, so the job carries the text itself.
+          ...(!storageKey && buffer ? { text: buffer.toString("utf8") } : {}),
+        },
+      });
+      return NextResponse.json(
+        { source: created, job: { id: job!.id, status: job!.status } },
+        { status: 202, headers: { Location: `/api/jobs/${job!.id}` } },
       );
     }
 
-    const [readySource] = await db
-      .update(sources)
-      .set({
-        title: parsedDoc.title?.trim() || title,
-        pageCount: parsedDoc.pageCount ?? null,
-        parserId,
-        parseStatus: "ready",
-        parseError: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(sources.id, created!.id))
-      .returning();
+    const result = await ingestSource({
+      sourceId: created!.id,
+      userId: user.id,
+      buffer,
+      requestedParserMode,
+    });
 
-    if (fingerprint && !subject.embeddingModelFingerprint) {
-      await db
-        .update(subjects)
-        .set({ embeddingModelFingerprint: fingerprint, updatedAt: new Date() })
-        .where(eq(subjects.id, subjectId));
-    }
-
-    return NextResponse.json(
-      {
-        source: readySource,
-        parserId,
-        chunkCount: chunks.length,
-        embeddedCount: embeddings.filter(Boolean).length,
-      },
-      { status: 201 },
-    );
+    return NextResponse.json(result, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (sourceRecordId) {
-      await db
-        .update(sources)
-        .set({
-          parseStatus: "failed",
-          parseError: message,
-          updatedAt: new Date(),
-        })
-        .where(eq(sources.id, sourceRecordId));
+      await markSourceFailed(sourceRecordId, message);
     }
     return NextResponse.json({ error: message }, { status: 400 });
   }
