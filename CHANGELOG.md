@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Background job worker: the web process now consumes the Postgres `background_jobs` queue (`FOR UPDATE SKIP LOCKED`) with configurable concurrency, lock heartbeats, exponential-backoff retries and recovery of jobs left running by a crashed or redeployed process. Configure with `EVALIA_WORKER_MODE`, `EVALIA_WORKER_CONCURRENCY`, `EVALIA_WORKER_POLL_MS` and `EVALIA_JOB_STALE_SECONDS`.
 - Source import can run in the background: send `Prefer: respond-async` (or `?async=1`) to `POST /api/subjects/:id/sources` to get `202` with a job id, then poll the new `GET /api/jobs/:jobId`. Requests without it still parse inline, so 0.4.x clients are unaffected. The web workspace uses the async path, so large PDFs no longer hold the upload request open.
 - SDK: `queueSourceImport`, `getJob` and `waitForJob`.
+- Concept-tree generation (`POST /api/subjects/:id/tree/generate`) and exam grading (`POST /api/exams/:examId/submit`) also accept `Prefer: respond-async` and run as `generate_concept_tree` / `grade_exam` jobs; the web app uses this, and the exam room shows a grading screen you can leave and come back to.
+
+### Changed
+- Concept-tree nodes are written in one transaction, so a failed generation never leaves half a tree.
+- Exam grading resumes after a crash without re-grading questions or duplicating FSRS mistake items; submitted answers are saved before grading starts. If grading fails for good the exam returns to in-progress with answers kept, so it can be submitted again.
 
 ## [client-0.4.1] - 2026-12-08
 

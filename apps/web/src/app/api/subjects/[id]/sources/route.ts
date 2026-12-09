@@ -2,21 +2,11 @@ import { db, enqueueJob, sources, subjects } from "@evalia/db";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { wantsAsync } from "@/server/jobs/async-request";
 import type { PdfParserMode } from "@/server/parser-config";
 import { enforceAiRateLimit } from "@/server/rate-limit";
 import { ingestSource, markSourceFailed } from "@/server/source-ingest";
 import { deleteUploadedFile, saveUploadedFile } from "@/server/storage";
-
-/**
- * Clients opt into background parsing with `Prefer: respond-async` (RFC 7240) or `?async=1`.
- * Without it the request parses inline as before, so already-shipped 0.4.x clients keep working.
- */
-function wantsAsync(request: Request): boolean {
-  const prefer = request.headers.get("prefer")?.toLowerCase() ?? "";
-  if (prefer.split(/[,;]/).some((token) => token.trim() === "respond-async")) return true;
-  const flag = new URL(request.url).searchParams.get("async");
-  return flag === "1" || flag === "true";
-}
 
 function inferSourceType(
   filename: string,

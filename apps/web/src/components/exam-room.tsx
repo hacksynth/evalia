@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { pollJob } from "@/lib/poll-job";
 
 interface ExamDetail {
   id: string;
@@ -89,6 +90,18 @@ export function ExamRoom({ examId }: { examId: string }) {
     void loadExam();
   }, [loadExam]);
 
+  // Reopened while a background grading job runs: re-check until it finishes.
+  useEffect(() => {
+    if (exam?.status !== "grading" || submitting) return;
+    const id = setInterval(async () => {
+      const res = await fetch(`/api/exams/${examId}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.exam?.status !== "grading") void loadExam();
+    }, 3000);
+    return () => clearInterval(id);
+  }, [exam?.status, examId, loadExam, submitting]);
+
   // Countdown timer when in_progress
   useEffect(() => {
     if (exam?.status !== "in_progress" || !exam.expiresAt) {
@@ -137,13 +150,25 @@ export function ExamRoom({ examId }: { examId: string }) {
     try {
       const res = await fetch(`/api/exams/${examId}/submit`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Prefer: "respond-async" },
         body: JSON.stringify({ answers }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Submit failed");
         return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 202 && data.job?.id) {
+        setExam((prev) => (prev ? { ...prev, status: "grading" } : prev));
+        const job = await pollJob(data.job.id, { intervalMs: 2500 });
+        if (job?.status === "failed") {
+          setError(
+            isZh
+              ? `阅卷失败：${job.errorMessage ?? "未知错误"}。答案已保存，可以重新提交。`
+              : `Grading failed: ${job.errorMessage ?? "unknown error"}. Your answers are saved; submit again.`,
+          );
+        }
       }
       await loadExam();
     } finally {
@@ -167,6 +192,21 @@ export function ExamRoom({ examId }: { examId: string }) {
           <Link href="/exams" className="btn btn-secondary btn-sm mt-4 no-underline">
             {isZh ? "返回考试中心" : "Back to Exams"}
           </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (exam.status === "grading") {
+    return (
+      <div className="shell-focus items-center justify-center p-8">
+        <div className="feature-card text-center">
+          <p className="m-0 font-medium">{isZh ? "正在阅卷…" : "Grading your exam…"}</p>
+          <p className="m-0 mt-2 text-sm text-[var(--color-mute)]">
+            {isZh
+              ? "主观题由 AI 按评分细则批改，可能需要一两分钟。可以离开本页，稍后回来查看报告。"
+              : "Short answers are graded by AI against the rubric, which can take a minute or two. You can leave and come back for the report."}
+          </p>
         </div>
       </div>
     );
