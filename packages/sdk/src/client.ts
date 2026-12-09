@@ -11,6 +11,7 @@ import {
 import { buildClientOAuthStartUrl } from "./pkce.ts";
 import type {
   AnalyticsOverviewResponse,
+  BackgroundJob,
   ClientAuthSession,
   ClientBootstrapInfo,
   ClientSessionResponse,
@@ -28,6 +29,7 @@ import type {
   PracticeReviewPayload,
   PracticeReviewResponse,
   PracticeVariantResponse,
+  QueuedSourceImportResponse,
   ShortAnswerGradingPayload,
   ShortAnswerGradingResult,
   Subject,
@@ -496,6 +498,65 @@ export class EvaliaClient {
         timeoutMs: 120_000,
       },
     );
+  }
+
+  /**
+   * Queues a URL or pasted-text import for the server's background worker and returns at once.
+   * Poll `getJob(job.id)` (or `waitForJob`) until it completes. Servers without the background job worker
+   * ignore the preference and answer with the finished import instead (no `job` field).
+   */
+  async queueSourceImport(
+    subjectId: string,
+    input: { url: string; title?: string } | { text: string; title?: string },
+  ): Promise<QueuedSourceImportResponse | ImportSourceResponse> {
+    return this.requestJson<QueuedSourceImportResponse | ImportSourceResponse>(
+      `/api/subjects/${encodeURIComponent(subjectId)}/sources`,
+      {
+        method: "POST",
+        body: input,
+        headers: { Prefer: "respond-async" },
+        timeoutMs: 120_000,
+      },
+    );
+  }
+
+  async getJob(jobId: string, signal?: AbortSignal): Promise<BackgroundJob> {
+    const data = await this.requestJson<{ job: BackgroundJob }>(
+      `/api/jobs/${encodeURIComponent(jobId)}`,
+      { signal },
+    );
+    return data.job;
+  }
+
+  /** Polls a background job until it completes, fails, or is cancelled. */
+  async waitForJob(
+    jobId: string,
+    options: {
+      intervalMs?: number;
+      timeoutMs?: number;
+      signal?: AbortSignal;
+      onProgress?: (job: BackgroundJob) => void;
+    } = {},
+  ): Promise<BackgroundJob> {
+    const intervalMs = options.intervalMs ?? 2000;
+    const deadline = Date.now() + (options.timeoutMs ?? 15 * 60_000);
+    for (;;) {
+      const job = await this.getJob(jobId, options.signal);
+      options.onProgress?.(job);
+      if (job.status === "completed" || job.status === "failed" || job.status === "cancelled") {
+        return job;
+      }
+      if (Date.now() + intervalMs > deadline) {
+        throw new EvaliaApiError({
+          message: `Job ${jobId} did not finish in time`,
+          status: 0,
+          code: "timeout",
+          retryable: true,
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      if (options.signal?.aborted) throw normalizeApiError(options.signal.reason);
+    }
   }
 
   async uploadSourceFile(

@@ -243,6 +243,8 @@ flowchart TB
 ```
 
 > **异步 Worker 设计说明**：v0.1 采用与 `evalia-app` 同镜像的轻量 Worker 机制（通过 Postgres `background_jobs` 表配合 `FOR UPDATE SKIP LOCKED` 消费任务，支持单容器内同进程启动或按环境变量拆分为独立 `evalia-worker` 容器），避免引入 Redis/BullMQ，同时保证长耗时任务（大 PDF 解析、知识树生成、整卷 Rubric 阅卷）具备崩溃重试与进度追踪能力。
+>
+> **当前实现**：Worker 由 `instrumentation.ts` 在 Node 进程内启动（`EVALIA_WORKER_MODE=inline`，默认；多副本时其余副本可设为 `off`），代码位于 `apps/web/src/server/jobs/`。已接入的任务类型：`parse_source`（资料解析 + 切片 + 向量化，客户端以 `Prefer: respond-async` 触发，经 `GET /api/jobs/:jobId` 轮询）。运行中的任务每 30 秒续租锁，超过 `EVALIA_JOB_STALE_SECONDS` 未续租即重新入队或判定失败；失败按 30s 起指数退避重试，最多 `max_attempts` 次。知识树生成、课程生成、整卷阅卷仍为同步请求，后续逐个迁移。
 
 ### 4.3 Monorepo 目录规划
 

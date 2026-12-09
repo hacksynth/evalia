@@ -205,6 +205,44 @@ export function StudyWorkspace({
       setTimeout(() => setFeedbackBanner((prev) => (prev?.text === text ? null : prev)), 4000);
     }
   };
+  /** Polls a background parse job and swaps the finished source into the list. */
+  async function followSourceJob(jobId: string, sourceId: string, title: string) {
+    const deadline = Date.now() + 15 * 60_000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const res = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const { job } = await res.json();
+      if (job.status === "completed" || job.status === "failed") {
+        const subjectRes = await fetch(`/api/subjects/${subject.id}`, { cache: "no-store" });
+        const subjectData = subjectRes.ok ? await subjectRes.json() : null;
+        const fresh = Array.isArray(subjectData?.sources)
+          ? (subjectData.sources as StudySource[]).find((src) => src.id === sourceId)
+          : undefined;
+        if (fresh) {
+          setSources((prev) => prev.map((src) => (src.id === sourceId ? fresh : src)));
+        }
+        if (job.status === "completed") {
+          notify(
+            isZh
+              ? `已解析 ${fresh?.title ?? title}（${job.result?.chunkCount ?? 0} 切片，${job.result?.embeddedCount ?? 0} 向量化）`
+              : `Parsed ${fresh?.title ?? title} (${job.result?.chunkCount ?? 0} chunks, ${job.result?.embeddedCount ?? 0} embedded)`,
+          );
+        } else {
+          notify(job.errorMessage ?? (isZh ? "解析失败" : "Parsing failed"), "error");
+        }
+        return;
+      }
+      setSources((prev) =>
+        prev.map((src) =>
+          src.id === sourceId && src.parseStatus !== job.status
+            ? { ...src, parseStatus: job.status === "running" ? "processing" : "pending" }
+            : src,
+        ),
+      );
+    }
+  }
+
 
   // Load tutor history when selected node changes
   const loadTutor = useCallback(async (nodeId: string) => {
@@ -302,6 +340,7 @@ export function StudyWorkspace({
       formData.append("parserMode", parserMode);
       const res = await fetch(`/api/subjects/${subject.id}/sources`, {
         method: "POST",
+        headers: { Prefer: "respond-async" },
         body: formData,
       });
       const data = await res.json();
@@ -310,6 +349,15 @@ export function StudyWorkspace({
         return;
       }
       setSources((prev) => [data.source, ...prev]);
+      if (res.status === 202 && data.job?.id) {
+        notify(
+          isZh
+            ? `${data.source.title} 已上传，正在后台解析`
+            : `${data.source.title} uploaded, parsing in the background`,
+        );
+        void followSourceJob(data.job.id, data.source.id, data.source.title);
+        return;
+      }
       notify(
         isZh
           ? `已使用 ${data.parserId ?? "parser"} 解析 ${data.source.title}（${data.chunkCount} 切片，${data.embeddedCount} 向量化）`
@@ -367,7 +415,7 @@ export function StudyWorkspace({
     try {
       const res = await fetch(`/api/subjects/${subject.id}/sources`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Prefer: "respond-async" },
         body: JSON.stringify({ url: urlInput.trim() }),
       });
       const data = await res.json();
@@ -377,6 +425,13 @@ export function StudyWorkspace({
       }
       setSources((prev) => [data.source, ...prev]);
       setUrlInput("");
+      if (res.status === 202 && data.job?.id) {
+        notify(
+          isZh ? `正在后台抓取 ${data.source.title}` : `Fetching ${data.source.title} in the background`,
+        );
+        void followSourceJob(data.job.id, data.source.id, data.source.title);
+        return;
+      }
       notify(
         isZh
           ? `已抓取网页 ${data.source.title}（${data.chunkCount} 切片）`
