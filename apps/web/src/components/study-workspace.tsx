@@ -28,6 +28,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { pollJob } from "@/lib/poll-job";
 
 export interface StudyNode {
   id: string;
@@ -205,85 +206,40 @@ export function StudyWorkspace({
       setTimeout(() => setFeedbackBanner((prev) => (prev?.text === text ? null : prev)), 4000);
     }
   };
-  /** Polls a background parse job and swaps the finished source into the list. */
-  async function followSourceJob(jobId: string, sourceId: string, title: string) {
-    const deadline = Date.now() + 15 * 60_000;
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const res = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const { job } = await res.json();
-      if (job.status === "completed" || job.status === "failed") {
-        const subjectRes = await fetch(`/api/subjects/${subject.id}`, { cache: "no-store" });
-        const subjectData = subjectRes.ok ? await subjectRes.json() : null;
-        const fresh = Array.isArray(subjectData?.sources)
-          ? (subjectData.sources as StudySource[]).find((src) => src.id === sourceId)
-          : undefined;
-        if (fresh) {
-          setSources((prev) => prev.map((src) => (src.id === sourceId ? fresh : src)));
-        }
-        if (job.status === "completed") {
-          notify(
-            isZh
-              ? `已解析 ${fresh?.title ?? title}（${job.result?.chunkCount ?? 0} 切片，${job.result?.embeddedCount ?? 0} 向量化）`
-              : `Parsed ${fresh?.title ?? title} (${job.result?.chunkCount ?? 0} chunks, ${job.result?.embeddedCount ?? 0} embedded)`,
-          );
-        } else {
-          notify(job.errorMessage ?? (isZh ? "解析失败" : "Parsing failed"), "error");
-        }
-        return;
-      }
-      setSources((prev) =>
-        prev.map((src) =>
-          src.id === sourceId && src.parseStatus !== job.status
-            ? { ...src, parseStatus: job.status === "running" ? "processing" : "pending" }
-            : src,
-        ),
-      );
-    }
+
+  /** Re-reads the subject so sources and nodes reflect work a background job finished. */
+  async function refreshSubject() {
+    const res = await fetch(`/api/subjects/${subject.id}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as { sources?: StudySource[]; nodes?: typeof nodes };
   }
 
-
-  // Load tutor history when selected node changes
-  const loadTutor = useCallback(async (nodeId: string) => {
-    const res = await fetch(`/api/nodes/${nodeId}/tutor`);
-    if (res.ok) {
-      const data = await res.json();
-      setTutorMessages(data.messages ?? []);
+  /** Polls a background parse job and swaps the finished source into the list. */
+  async function followSourceJob(jobId: string, sourceId: string, title: string) {
+    const job = await pollJob(jobId, {
+      onUpdate: (update) =>
+        setSources((prev) =>
+          prev.map((src) =>
+            src.id === sourceId && src.parseStatus !== "ready" && src.parseStatus !== "failed"
+              ? { ...src, parseStatus: update.status === "queued" ? "pending" : "processing" }
+              : src,
+          ),
+        ),
+    });
+    const fresh = (await refreshSubject())?.sources?.find((src) => src.id === sourceId);
+    if (fresh) {
+      setSources((prev) => prev.map((src) => (src.id === sourceId ? fresh : src)));
     }
-  }, []);
-
-  useEffect(() => {
-    if (selectedNodeId) {
-      setEditingLesson(false);
-      setQuotedExcerpt("");
-      void loadTutor(selectedNodeId);
-    } else {
-      setTutorMessages([]);
+    if (job?.status === "completed") {
+      notify(
+        isZh
+          ? `已解析 ${fresh?.title ?? title}（${job.result?.chunkCount ?? 0} 切片，${job.result?.embeddedCount ?? 0} 向量化）`
+          : `Parsed ${fresh?.title ?? title} (${job.result?.chunkCount ?? 0} chunks, ${job.result?.embeddedCount ?? 0} embedded)`,
+      );
+    } else if (job?.status === "failed") {
+      notify(job.errorMessage ?? (isZh ? "解析失败" : "Parsing failed"), "error");
     }
-  }, [selectedNodeId, loadTutor]);
-
-  // Keyboard shortcuts: ] toggles tutor, J/K navigate tree
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.key === "]") {
-        e.preventDefault();
-        setTutorOpen((v) => !v);
-      } else if (e.key === "j" || e.key === "k") {
-        if (orderedNodes.length === 0) return;
-        const idx = orderedNodes.findIndex((n) => n.id === selectedNodeId);
-        const nextIdx =
-          e.key === "j"
-            ? Math.min(orderedNodes.length - 1, idx + 1)
-            : Math.max(0, idx - 1);
-        setSelectedNodeId(orderedNodes[nextIdx]?.id ?? null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [orderedNodes, selectedNodeId]);
+  }
 
   async function handleGenerateTree() {
     setGeneratingTree(true);
@@ -291,13 +247,23 @@ export function StudyWorkspace({
     try {
       const res = await fetch(`/api/subjects/${subject.id}/tree/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Prefer: "respond-async" },
         body: JSON.stringify({ replaceExisting: nodes.length === 0 }),
       });
-      const data = await res.json();
+      let data = await res.json();
       if (!res.ok) {
         notify(data.error ?? "Tree generation failed", "error");
         return;
+      }
+      if (res.status === 202 && data.job?.id) {
+        notify(isZh ? "正在后台生成知识树…" : "Generating the concept tree in the background…");
+        const job = await pollJob(data.job.id);
+        if (job?.status !== "completed") {
+          notify(job?.errorMessage ?? (isZh ? "知识树生成失败" : "Tree generation failed"), "error");
+          return;
+        }
+        const fresh = await refreshSubject();
+        data = { insertedCount: job.result?.insertedCount ?? 0, nodes: fresh?.nodes ?? nodes };
       }
       setNodes(data.nodes);
       if (data.nodes.length > 0 && !selectedNodeId) {
