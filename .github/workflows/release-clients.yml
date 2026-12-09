@@ -128,7 +128,7 @@ jobs:
           | --- | --- |
           | macOS (Apple Silicon) | \`Evalia_${VERSION}_aarch64.dmg\` |
           | macOS (Intel) | \`Evalia_${VERSION}_x64.dmg\` |
-          | Windows | \`Evalia_${VERSION}_x64-setup.exe\` (NSIS) / \`Evalia_${VERSION}_x64_en-US.msi\` |
+          | Windows | \`Evalia_${VERSION}_x64-setup.exe\` (NSIS) / \`Evalia_${VERSION}_x64_en-US.msi\` / \`Evalia_${VERSION}_x64-portable.zip\` |
           | Linux | \`Evalia_${VERSION}_amd64.AppImage\` / \`Evalia_${VERSION}_amd64.deb\` |
           | Android | \`Evalia-${VERSION}-android*.apk\` |
 
@@ -312,6 +312,41 @@ jobs:
           uploadUpdaterSignatures: ${{ steps.signing.outputs.updater }}
           updaterJsonPreferNsis: true
           retryAttempts: 1
+
+      - name: Package & upload Windows portable zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidates = @(
+            'apps/desktop/src-tauri/target/release/evalia-desktop.exe',
+            'apps/desktop/src-tauri/target/release/Evalia.exe',
+            'apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/evalia-desktop.exe',
+            'apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/Evalia.exe'
+          )
+          $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) {
+            throw "Built Windows executable not found in expected release paths: $($candidates -join ', ')"
+          }
+          $stage = Join-Path $env:RUNNER_TEMP 'evalia-win-portable'
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item $exe (Join-Path $stage 'Evalia.exe')
+          $releaseDir = Split-Path -Parent $exe
+          $wv2 = Join-Path $releaseDir 'WebView2Loader.dll'
+          if (Test-Path $wv2) { Copy-Item $wv2 $stage }
+          if (Test-Path 'LICENSE') { Copy-Item 'LICENSE' $stage }
+          $outDir = 'dist-windows'
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          $zipPath = Join-Path $outDir "Evalia_$($env:VERSION)_x64-portable.zip"
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -Force
+          gh release upload $env:TAG $zipPath --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   android:
     name: Android APK

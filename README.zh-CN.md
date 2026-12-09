@@ -85,7 +85,7 @@ pnpm build && pnpm release:artifacts
 | 平台 | 安装包 | 源码 |
 | --- | --- | --- |
 | macOS（Apple Silicon / Intel） | `Evalia_<version>_aarch64.dmg` / `Evalia_<version>_x64.dmg` | `apps/desktop`（Tauri v2） |
-| Windows 10/11 | `Evalia_<version>_x64-setup.exe`（NSIS）/ `Evalia_<version>_x64_en-US.msi` | `apps/desktop` |
+| Windows 10/11 | `Evalia_<version>_x64-setup.exe`（NSIS）/ `Evalia_<version>_x64_en-US.msi` / `Evalia_<version>_x64-portable.zip` | `apps/desktop` |
 | Linux | `Evalia_<version>_amd64.AppImage` / `Evalia_<version>_amd64.deb` | `apps/desktop` |
 | Android | `Evalia-<version>-android.apk` | `apps/mobile`（Expo / React Native） |
 | iOS | TestFlight / App Store（EAS Build） | `apps/mobile` |

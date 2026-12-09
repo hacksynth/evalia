@@ -89,6 +89,13 @@ pub fn run() {
                 });
             }
 
+            // Ensure evalia:// deep-link scheme is registered for the current executable on Windows
+            // (needed for portable .zip runs where no installer writes HKCU\Software\Classes\evalia)
+            #[cfg(target_os = "windows")]
+            if let Err(err) = handle.deep_link().register_all() {
+                eprintln!("[evalia-desktop] deep-link registration warning: {err}");
+            }
+
             // Handle deep-links received at launch or while running
             if let Ok(Some(urls)) = handle.deep_link().get_current() {
                 for url in urls {
