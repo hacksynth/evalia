@@ -128,6 +128,9 @@ pub struct NativeUploadFileInput {
     pub title: Option<String>,
     #[serde(default)]
     pub parser_mode: Option<String>,
+    /// Sends `Prefer: respond-async` so servers with a background worker answer 202 + job.
+    #[serde(default)]
+    pub prefer_async: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

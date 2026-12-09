@@ -81,6 +81,8 @@ export interface NativeUploadFileInput {
   filePath: string;
   title?: string;
   parserMode?: string;
+  /** Ask the server to parse on its background worker (HTTP 202 + job). */
+  preferAsync?: boolean;
 }
 
 export interface DesktopAuthCompletedEvent {

@@ -136,7 +136,7 @@ export default function SubjectDetailScreen() {
     setGeneratingTree(true);
     setError(null);
     try {
-      await client.generateConceptTree(id);
+      await client.runConceptTreeGeneration(id);
       await loadDetail(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

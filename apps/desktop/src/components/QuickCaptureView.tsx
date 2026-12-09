@@ -1,4 +1,9 @@
-import type { PdfParserMode, SubjectSummary } from "@evalia/sdk";
+import type {
+  BackgroundJob,
+  ImportSourceResponse,
+  PdfParserMode,
+  SubjectSummary,
+} from "@evalia/sdk";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -54,6 +59,7 @@ export function QuickCaptureView({ state, t }: QuickCaptureViewProps) {
   const [dragging, setDragging] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{
     subjectId: string;
@@ -141,64 +147,58 @@ export function QuickCaptureView({ state, t }: QuickCaptureViewProps) {
         appVersion: state.appVersion,
       });
 
+      const title = titleValue.trim() || undefined;
+      const wait = {
+        onProgress: (job: BackgroundJob) =>
+          setProgress(
+            job.status === "queued"
+              ? null
+              : `${Math.round(job.progress)}%${job.progressMessage ? ` · ${job.progressMessage}` : ""}`,
+          ),
+      };
+
+      let res: ImportSourceResponse;
       if (mode === "url") {
-        const res = await sdk.importSourceUrl(subjectId, {
-          url: urlValue.trim(),
-          title: titleValue.trim() || undefined,
-        });
-        setSuccess({
-          subjectId,
-          title: res.source.title,
-          chunkCount: res.chunkCount,
-        });
-        setUrlValue("");
-        setTitleValue("");
+        res = await sdk.importSource(subjectId, { url: urlValue.trim(), title }, wait);
       } else if (mode === "text") {
-        const res = await sdk.importSourceText(subjectId, {
-          text: textValue.trim(),
-          title: titleValue.trim() || undefined,
-        });
-        setSuccess({
-          subjectId,
-          title: res.source.title,
-          chunkCount: res.chunkCount,
-        });
-        setTextValue("");
-        setTitleValue("");
+        res = await sdk.importSource(subjectId, { text: textValue.trim(), title }, wait);
       } else if (nativeFilePath && isTauriRuntime()) {
-        const res = await uploadNativeSourceFile({
+        const queued = await uploadNativeSourceFile({
           instanceId: activeInstance.id,
           subjectId,
           filePath: nativeFilePath,
-          title: titleValue.trim() || undefined,
+          title,
           parserMode,
+          preferAsync: true,
         });
-        setSuccess({
-          subjectId,
-          title: res.source.title,
-          chunkCount: res.chunkCount,
-        });
-        setNativeFilePath(null);
-        setTitleValue("");
+        res = await sdk.finishSourceImport(queued, wait);
       } else if (browserFile) {
-        const res = await sdk.uploadSourceFile(subjectId, {
-          file: browserFile,
-          filename: browserFile.name,
-          title: titleValue.trim() || undefined,
-          parserMode,
-        });
-        setSuccess({
+        res = await sdk.importSource(
           subjectId,
-          title: res.source.title,
-          chunkCount: res.chunkCount,
-        });
-        setBrowserFile(null);
-        setTitleValue("");
+          { file: browserFile, filename: browserFile.name, title, parserMode },
+          wait,
+        );
+      } else {
+        return;
       }
+
+      setSuccess({
+        subjectId,
+        title: res.source.title,
+        chunkCount: res.chunkCount,
+      });
+      if (mode === "url") setUrlValue("");
+      else if (mode === "text") setTextValue("");
+      else {
+        setNativeFilePath(null);
+        setBrowserFile(null);
+      }
+      setTitleValue("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import failed.");
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
@@ -489,7 +489,13 @@ export function QuickCaptureView({ state, t }: QuickCaptureViewProps) {
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: "auto" }}>
               <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
                 {submitting ? <Loader2 size={14} className="spin" /> : <Send size={14} />}
-                <span>{submitting ? t.quickCapture.submitting : t.quickCapture.submit}</span>
+                <span>
+                  {submitting
+                    ? progress
+                      ? `${t.quickCapture.submitting} ${progress}`
+                      : t.quickCapture.submitting
+                    : t.quickCapture.submit}
+                </span>
               </button>
             </div>
           </form>

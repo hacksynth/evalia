@@ -1,4 +1,4 @@
-import type { ImportSourceResponse, SubjectSummary } from "@evalia/sdk";
+import type { BackgroundJob, ImportSourceResponse, SubjectSummary } from "@evalia/sdk";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -48,6 +48,7 @@ export default function CaptureTabScreen() {
   const [selectedFile, setSelectedFile] = useState<SelectedUploadFile | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -161,28 +162,38 @@ export default function CaptureTabScreen() {
     setError(null);
     setSuccessMsg(null);
     try {
+      const wait = {
+        onProgress: (job: BackgroundJob) =>
+          setProgress(job.status === "running" ? Math.round(job.progress) : null),
+      };
       let res: ImportSourceResponse;
       if (mode === "url") {
-        res = await client.importSourceUrl(selectedSubjectId, {
-          url: urlValue.trim(),
-          title: title.trim() || undefined,
-        });
+        res = await client.importSource(
+          selectedSubjectId,
+          { url: urlValue.trim(), title: title.trim() || undefined },
+          wait,
+        );
       } else if (mode === "text") {
-        res = await client.importSourceText(selectedSubjectId, {
-          text: textValue.trim(),
-          title: title.trim() || undefined,
-        });
+        res = await client.importSource(
+          selectedSubjectId,
+          { text: textValue.trim(), title: title.trim() || undefined },
+          wait,
+        );
       } else {
         if (!selectedFile) return;
-        res = await client.uploadSourceFile(selectedSubjectId, {
-          file: {
-            uri: selectedFile.uri,
-            name: selectedFile.name,
-            type: selectedFile.mimeType,
+        res = await client.importSource(
+          selectedSubjectId,
+          {
+            file: {
+              uri: selectedFile.uri,
+              name: selectedFile.name,
+              type: selectedFile.mimeType,
+            },
+            filename: selectedFile.name,
+            title: title.trim() || undefined,
           },
-          filename: selectedFile.name,
-          title: title.trim() || undefined,
-        });
+          wait,
+        );
       }
 
       setSuccessMsg(
@@ -201,6 +212,7 @@ export default function CaptureTabScreen() {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   };
 
@@ -421,7 +433,13 @@ export default function CaptureTabScreen() {
         ) : null}
 
         <Button
-          label={submitting ? t.capture.importing : t.capture.importButton}
+          label={
+            submitting
+              ? progress !== null
+                ? `${t.capture.importing} ${progress}%`
+                : t.capture.importing
+              : t.capture.importButton
+          }
           onPress={() => void handleImport()}
           loading={submitting}
           disabled={!canSubmit}
