@@ -178,3 +178,38 @@ test("stop waits for running jobs to finish", async () => {
   await stopped;
   assert.deepEqual(events, ["complete:a"]);
 });
+
+test("the worker writes a timeline: start, progress messages, failure with retry", async () => {
+  const { store } = memoryStore([job("a")]);
+  const lines: string[] = [];
+  store.log = async (id, level, message) => {
+    lines.push(`${id}:${level}:${message}`);
+  };
+  const handler: JobHandler = {
+    async run(_j, ctx) {
+      await ctx.progress(10, "parsing");
+      await ctx.progress(20, "parsing");
+      await ctx.progress(60, "embedding");
+      throw new Error("boom");
+    },
+  };
+  const worker = createWorker(store, { parse_source: handler }, OPTIONS);
+  await worker.tick();
+  await settle(worker);
+  assert.equal(lines.length, 4);
+  assert.match(lines[0]!, /^a:info:Attempt 1\/3 started on test-worker$/);
+  assert.equal(lines[1], "a:info:10% parsing");
+  assert.equal(lines[2], "a:info:60% embedding");
+  assert.match(lines[3]!, /^a:error:Attempt 1\/3 failed: boom \(retrying in 30s\)$/);
+});
+
+test("a failing log store never breaks the job", async () => {
+  const { store, events } = memoryStore([job("a")]);
+  store.log = async () => {
+    throw new Error("db down");
+  };
+  const worker = createWorker(store, { parse_source: { run: async () => ({}) } }, OPTIONS);
+  await worker.tick();
+  await settle(worker);
+  assert.ok(events.includes("complete:a"));
+});

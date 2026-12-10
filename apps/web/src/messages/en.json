@@ -20,6 +20,7 @@
     "exams": "Exams",
     "templates": "Templates",
     "analytics": "Analytics",
+    "jobs": "Job queue",
     "settings": "Settings",
     "installApp": "Install PWA",
     "collapseSidebar": "Toggle sidebar",

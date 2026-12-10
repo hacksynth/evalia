@@ -44,6 +44,8 @@ export interface WorkerStore {
   ): Promise<"queued" | "failed" | "missing">;
   progress(jobId: string, progress: number, message?: string): Promise<void>;
   heartbeat(jobId: string, workerId: string): Promise<void>;
+  /** Appends a line to the job's timeline. Optional; failures are ignored. */
+  log?(jobId: string, level: "info" | "warn" | "error", message: string): Promise<void>;
   reclaim(staleAfterSeconds: number): Promise<
     Array<Pick<ClaimedJob, "id" | "jobType" | "payload" | "userId"> & { status: "queued" | "failed" }>
   >;
@@ -104,8 +106,22 @@ export function createWorker(
   let loopPromise: Promise<void> | null = null;
   let lastReclaim = 0;
 
+  function jobLog(jobId: string, level: "info" | "warn" | "error", message: string): Promise<void> {
+    if (!store.log) return Promise.resolve();
+    return store.log(jobId, level, message).catch((err) => {
+      logger.error(`could not write log for job ${jobId}`, err);
+    });
+  }
+
   async function runJob(job: ClaimedJob): Promise<void> {
     const handler = handlers[job.jobType];
+    const startedAt = Date.now();
+    await jobLog(
+      job.id,
+      "info",
+      `Attempt ${job.attempts}/${job.maxAttempts} started on ${options.workerId}`,
+    );
+    let lastProgressMessage: string | undefined;
     const heartbeat = setInterval(() => {
       store.heartbeat(job.id, options.workerId).catch((err) => {
         logger.error(`heartbeat failed for job ${job.id}`, err);
@@ -118,9 +134,16 @@ export function createWorker(
         throw new NonRetryableJobError(`No handler registered for job type "${job.jobType}"`);
       }
       const result = await handler.run(job, {
-        progress: (value, message) => store.progress(job.id, value, message),
+        progress: async (value, message) => {
+          await store.progress(job.id, value, message);
+          if (message && message !== lastProgressMessage) {
+            lastProgressMessage = message;
+            await jobLog(job.id, "info", `${Math.round(value)}% ${message}`);
+          }
+        },
       });
       await store.complete(job.id, result);
+      await jobLog(job.id, "info", `Completed in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
       logger.info(`job ${job.id} (${job.jobType}) completed`);
     } catch (err) {
       const message = errorMessageOf(err);
@@ -130,6 +153,12 @@ export function createWorker(
         logger.error(`could not record failure of job ${job.id}`, failErr);
         return "missing" as const;
       });
+      await jobLog(
+        job.id,
+        "error",
+        `Attempt ${job.attempts}/${job.maxAttempts} failed: ${message}` +
+          (outcome === "queued" ? ` (retrying in ${retryAfter}s)` : outcome === "failed" ? " (giving up)" : ""),
+      );
       logger.error(
         `job ${job.id} (${job.jobType}) attempt ${job.attempts}/${job.maxAttempts} failed` +
           (outcome === "queued" ? `, retrying in ${retryAfter}s` : ""),
@@ -151,6 +180,13 @@ export function createWorker(
     const reclaimed = await store.reclaim(options.staleAfterSeconds);
     for (const job of reclaimed) {
       logger.info(`reclaimed stale job ${job.id} (${job.jobType}) -> ${job.status}`);
+      await jobLog(
+        job.id,
+        "warn",
+        job.status === "failed"
+          ? "Worker stopped before finishing; no attempts left"
+          : "Worker stopped before finishing; requeued",
+      );
       if (job.status === "failed") {
         await handlers[job.jobType]
           ?.onFinalFailure?.(job, "Worker stopped before finishing the job")

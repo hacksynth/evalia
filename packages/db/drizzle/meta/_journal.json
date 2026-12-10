@@ -29,6 +29,13 @@
       "when": 1796734584744,
       "tag": "0003_client_auth_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796918704051,
+      "tag": "0004_job_logs",
+      "breakpoints": true
     }
   ]
 }

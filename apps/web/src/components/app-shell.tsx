@@ -10,6 +10,7 @@ import {
   FileCheck2,
   Languages,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -52,6 +53,7 @@ export function AppShell({ user, children }: AppShellProps) {
     { href: "/exams", label: t("nav.exams"), icon: FileCheck2 },
     { href: "/templates", label: t("nav.templates"), icon: Compass },
     { href: "/analytics", label: t("nav.analytics"), icon: BarChart3 },
+    { href: "/jobs", label: t("nav.jobs"), icon: ListChecks },
     { href: "/settings", label: t("nav.settings"), icon: Settings },
   ];
 
