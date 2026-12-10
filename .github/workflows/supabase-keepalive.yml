@@ -1,0 +1,48 @@
+name: Supabase keep-alive
+
+# Supabase pauses free-tier projects after 7 days without activity.
+# Run a trivial real query against the Postgres database once a day.
+on:
+  schedule:
+    - cron: "17 1 * * *" # 01:17 UTC daily
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ensure psql is available
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql --version
+
+      - name: Query Supabase Postgres (retry once)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "20"
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL secret is not set"
+            exit 1
+          fi
+          for attempt in 1 2; do
+            if timeout 60 psql "$SUPABASE_DB_URL" -X -q -t -A -v ON_ERROR_STOP=1 \
+                 -c "select 'keepalive ok at ' || now()"; then
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt failed"
+            [ "$attempt" -eq 1 ] && sleep 30
+          done
+          echo "::error::Supabase keep-alive query failed twice"
+          exit 1
