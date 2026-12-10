@@ -644,7 +644,25 @@ export const backgroundJobs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("background_jobs_queue_idx").on(table.status, table.runAfter)],
+  (table) => [
+    index("background_jobs_queue_idx").on(table.status, table.runAfter),
+    index("background_jobs_user_created_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+/** Timeline of what happened to a job (claimed, progress, errors, retries), shown in the jobs view. */
+export const backgroundJobLogs = pgTable(
+  "background_job_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => backgroundJobs.id, { onDelete: "cascade" }),
+    level: text("level").notNull().default("info"),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("background_job_logs_job_idx").on(table.jobId, table.createdAt)],
 );
 
 // =============================================================================

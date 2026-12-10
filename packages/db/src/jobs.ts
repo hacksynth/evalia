@@ -1,6 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "./client.ts";
-import { backgroundJobs } from "./schema.ts";
+import { backgroundJobLogs, backgroundJobs } from "./schema.ts";
 
 export type EvaliaJobType =
   | "parse_source"
@@ -171,5 +171,94 @@ export async function getJobForUser(jobId: string, userId: string) {
     .select()
     .from(backgroundJobs)
     .where(and(eq(backgroundJobs.id, jobId), eq(backgroundJobs.userId, userId)));
+  return job ?? null;
+}
+
+export type JobLogLevel = "info" | "warn" | "error";
+export type JobStatus = (typeof backgroundJobs.$inferSelect)["status"];
+
+const MAX_LOG_MESSAGE = 4000;
+
+/** Appends one line to a job's timeline. NULs are dropped and long messages capped. */
+export async function appendJobLog(jobId: string, level: JobLogLevel, message: string) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL breaks Postgres text columns
+  let text = message.replace(/\u0000/g, "");
+  if (text.length > MAX_LOG_MESSAGE) text = `${text.slice(0, MAX_LOG_MESSAGE - 1)}\u2026`;
+  await db.insert(backgroundJobLogs).values({ jobId, level, message: text });
+}
+
+export interface ListJobsOptions {
+  statuses?: JobStatus[];
+  limit?: number;
+  /** Only jobs created before this time (pagination). */
+  before?: Date;
+}
+
+/** Newest-first jobs of one user. */
+export async function listJobsForUser(userId: string, options: ListJobsOptions = {}) {
+  const limit = Math.max(1, Math.min(200, options.limit ?? 50));
+  const conditions = [eq(backgroundJobs.userId, userId)];
+  if (options.statuses?.length) conditions.push(inArray(backgroundJobs.status, options.statuses));
+  if (options.before) conditions.push(lt(backgroundJobs.createdAt, options.before));
+  return db
+    .select()
+    .from(backgroundJobs)
+    .where(and(...conditions))
+    .orderBy(desc(backgroundJobs.createdAt))
+    .limit(limit);
+}
+
+/** Timeline of a job owned by the user, oldest first, or null when the job is not theirs. */
+export async function listJobLogsForUser(jobId: string, userId: string, limit = 500) {
+  const job = await getJobForUser(jobId, userId);
+  if (!job) return null;
+  const logs = await db
+    .select()
+    .from(backgroundJobLogs)
+    .where(eq(backgroundJobLogs.jobId, jobId))
+    .orderBy(asc(backgroundJobLogs.createdAt))
+    .limit(Math.max(1, Math.min(2000, limit)));
+  return { job, logs };
+}
+
+/** Puts a failed or cancelled job back in the queue with a fresh set of attempts. */
+export async function retryJobForUser(jobId: string, userId: string) {
+  const [job] = await db
+    .update(backgroundJobs)
+    .set({
+      status: "queued",
+      attempts: 0,
+      progress: 0,
+      progressMessage: null,
+      errorMessage: null,
+      runAfter: new Date(),
+      lockedAt: null,
+      lockedBy: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(backgroundJobs.id, jobId),
+        eq(backgroundJobs.userId, userId),
+        inArray(backgroundJobs.status, ["failed", "cancelled"]),
+      ),
+    )
+    .returning();
+  return job ?? null;
+}
+
+/** Cancels a job that has not started yet. Running jobs cannot be interrupted. */
+export async function cancelJobForUser(jobId: string, userId: string) {
+  const [job] = await db
+    .update(backgroundJobs)
+    .set({ status: "cancelled", lockedAt: null, lockedBy: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(backgroundJobs.id, jobId),
+        eq(backgroundJobs.userId, userId),
+        eq(backgroundJobs.status, "queued"),
+      ),
+    )
+    .returning();
   return job ?? null;
 }

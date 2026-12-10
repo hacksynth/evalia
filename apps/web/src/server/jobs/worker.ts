@@ -1,5 +1,6 @@
 import { hostname } from "node:os";
 import {
+  appendJobLog,
   claimNextJob,
   completeJob,
   failJob,
@@ -35,6 +36,7 @@ const store: WorkerStore = {
   fail: failJob,
   progress: updateJobProgress,
   heartbeat: touchJobLock,
+  log: appendJobLog,
   reclaim: reclaimStaleJobs,
 };
 
