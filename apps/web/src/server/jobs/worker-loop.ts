@@ -68,9 +68,27 @@ export function retryDelaySeconds(attempts: number): number {
   return Math.min(30 * 2 ** Math.max(0, attempts - 1), 600);
 }
 
+const MAX_ERROR_MESSAGE = 2000;
+
+/**
+ * A short, storable message for a failed job. Query errors carry the whole SQL and its
+ * parameters (megabytes for a large insert, possibly with NUL bytes Postgres refuses), so the
+ * underlying cause is preferred, NULs are dropped and the result is capped.
+ */
 export function errorMessageOf(err: unknown): string {
-  if (err instanceof Error) return err.message || err.name;
-  return String(err);
+  let message: string;
+  if (err instanceof Error) {
+    const cause = (err as { cause?: unknown }).cause;
+    message =
+      cause instanceof Error && cause.message ? cause.message : err.message || err.name;
+  } else {
+    message = String(err);
+  }
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL breaks Postgres text columns
+  message = message.replace(/\u0000/g, "");
+  return message.length > MAX_ERROR_MESSAGE
+    ? `${message.slice(0, MAX_ERROR_MESSAGE - 1)}…`
+    : message;
 }
 
 export function createWorker(

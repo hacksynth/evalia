@@ -2,8 +2,11 @@ import { db, sourceChunks, sources, subjects } from "@evalia/db";
 import { chunkParsedSections } from "@evalia/parsers";
 import { and, eq } from "drizzle-orm";
 import { parseSourceDocument, type PdfParserMode } from "@/server/parser-config";
+import { cleanPgJson, cleanPgText, inBatches } from "@/server/pg-text";
 import { embedTextsForUser } from "@/server/rag";
 import { readUploadedFile } from "@/server/storage";
+
+const CHUNK_INSERT_BATCH = 200;
 
 export interface IngestSourceParams {
   sourceId: string;
@@ -73,7 +76,13 @@ export async function ingestSource(params: IngestSourceParams): Promise<IngestSo
   const chunks = chunkParsedSections(parsedDoc.sections, {
     maxChars: 1400,
     overlapChars: 180,
-  });
+  })
+    .map((chunk) => ({
+      ...chunk,
+      content: cleanPgText(chunk.content),
+      metadata: cleanPgJson(chunk.metadata),
+    }))
+    .filter((chunk) => chunk.content.trim().length > 0);
 
   await params.onProgress?.(55, `embedding ${chunks.length} chunks`);
   const { embeddings, fingerprint } = await embedTextsForUser(
@@ -84,25 +93,25 @@ export async function ingestSource(params: IngestSourceParams): Promise<IngestSo
   await params.onProgress?.(85, "saving");
   await db.transaction(async (tx) => {
     await tx.delete(sourceChunks).where(eq(sourceChunks.sourceId, source.id));
-    if (chunks.length > 0) {
-      await tx.insert(sourceChunks).values(
-        chunks.map((chunk, idx) => ({
-          sourceId: source.id,
-          subjectId: source.subjectId,
-          chunkIndex: chunk.chunkIndex,
-          content: chunk.content,
-          tokenCount: chunk.tokenCount,
-          metadata: chunk.metadata,
-          embedding: embeddings[idx] ?? null,
-        })),
-      );
+    const rows = chunks.map((chunk, idx) => ({
+      sourceId: source.id,
+      subjectId: source.subjectId,
+      chunkIndex: chunk.chunkIndex,
+      content: chunk.content,
+      tokenCount: chunk.tokenCount,
+      metadata: chunk.metadata,
+      embedding: embeddings[idx] ?? null,
+    }));
+    // A 600-page PDF yields thousands of chunks; batching keeps each INSERT small.
+    for (const batch of inBatches(rows, CHUNK_INSERT_BATCH)) {
+      await tx.insert(sourceChunks).values(batch);
     }
   });
 
   const [readySource] = await db
     .update(sources)
     .set({
-      title: parsedDoc.title?.trim() || source.title,
+      title: cleanPgText(parsedDoc.title ?? "").trim() || source.title,
       pageCount: parsedDoc.pageCount ?? null,
       parserId,
       parseStatus: "ready",
@@ -130,6 +139,6 @@ export async function ingestSource(params: IngestSourceParams): Promise<IngestSo
 export async function markSourceFailed(sourceId: string, message: string): Promise<void> {
   await db
     .update(sources)
-    .set({ parseStatus: "failed", parseError: message, updatedAt: new Date() })
+    .set({ parseStatus: "failed", parseError: cleanPgText(message), updatedAt: new Date() })
     .where(eq(sources.id, sourceId));
 }
