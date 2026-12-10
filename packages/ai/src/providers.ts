@@ -101,6 +101,34 @@ export function createEmbeddingModel(config: ResolvedRoleModel): EmbeddingModel 
   }
 }
 
+/**
+ * Provider options that ask the embedding endpoint for vectors of exactly `dimensions`
+ * length, so they fit the pgvector column (EMBEDDING_DIMENSIONS, default 1536).
+ * Gemini embeddings default to 3072 and OpenAI text-embedding-3-large to 3072,
+ * which would otherwise be discarded as a dimension mismatch.
+ */
+export function embeddingProviderOptions(
+  config: ResolvedRoleModel,
+  dimensions: number,
+): Record<string, Record<string, number>> {
+  switch (config.providerType) {
+    case "google":
+      return { google: { outputDimensionality: dimensions } };
+    case "openai":
+      return { openai: { dimensions } };
+    case "ollama":
+    case "openai_compatible": {
+      const name = config.providerType === "ollama" ? "ollama" : config.name;
+      return {
+        [name]: { dimensions },
+        openaiCompatible: { dimensions },
+      };
+    }
+    default:
+      return {};
+  }
+}
+
 export function resolveEnvFallbackModel(role: AiModelRole): ResolvedRoleModel | null {
   const providerType = process.env.EVALIA_DEFAULT_PROVIDER as AiProviderType | undefined;
   if (!providerType) return null;
