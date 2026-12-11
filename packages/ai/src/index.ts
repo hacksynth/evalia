@@ -5,6 +5,7 @@ export {
   generateObject,
   generateText,
   type LanguageModel,
+  streamText,
 } from "ai";
 export * from "./prompts.ts";
 export * from "./providers.ts";
