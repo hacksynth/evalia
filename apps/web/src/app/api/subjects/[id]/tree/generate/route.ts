@@ -1,5 +1,5 @@
-import { db, enqueueJob, subjects } from "@evalia/db";
-import { and, eq } from "drizzle-orm";
+import { backgroundJobs, db, enqueueJob, subjects } from "@evalia/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { AiModelNotConfiguredError, getUserChatModel } from "@/server/ai-router";
 import { getCurrentUser } from "@/server/auth";
@@ -30,6 +30,28 @@ export async function POST(
     replaceExisting?: boolean;
     goalOverride?: string;
   };
+
+  const [running] = await db
+    .select({ id: backgroundJobs.id })
+    .from(backgroundJobs)
+    .where(
+      and(
+        eq(backgroundJobs.userId, user.id),
+        eq(backgroundJobs.jobType, "generate_concept_tree"),
+        inArray(backgroundJobs.status, ["queued", "running"]),
+        sql`${backgroundJobs.payload}->>'subjectId' = ${subjectId}`,
+      ),
+    )
+    .limit(1);
+  if (running) {
+    return NextResponse.json(
+      {
+        error: "A concept tree is already being generated for this subject",
+        job: { id: running.id },
+      },
+      { status: 409 },
+    );
+  }
 
   try {
     if (wantsAsync(request)) {

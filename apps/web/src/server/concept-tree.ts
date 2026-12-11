@@ -6,7 +6,7 @@ import {
   generateObject,
 } from "@evalia/ai";
 import { conceptNodes, db, sourceChunks, sources, subjects } from "@evalia/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getUserChatModel } from "@/server/ai-router";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -45,6 +45,49 @@ async function insertTreeNodes(
   return inserted;
 }
 
+/** Total excerpts sent to the model, spread evenly across every source of the subject. */
+const SAMPLE_BUDGET = 28;
+const EXCERPT_CHARS = 700;
+
+/**
+ * Picks chunks evenly across each source (start, middle and end), instead of the first
+ * few chunks overall, so a subject with many long PDFs gets a tree covering all of them.
+ */
+async function sampleSubjectChunks(subjectId: string) {
+  const counts = await db
+    .select({
+      sourceId: sourceChunks.sourceId,
+      total: sql<number>`count(*)::int`,
+    })
+    .from(sourceChunks)
+    .where(eq(sourceChunks.subjectId, subjectId))
+    .groupBy(sourceChunks.sourceId);
+  if (counts.length === 0) return [];
+
+  const perSource = Math.max(2, Math.floor(SAMPLE_BUDGET / counts.length));
+  const rows = [];
+  for (const { sourceId, total } of counts) {
+    const take = Math.min(perSource, total);
+    const step = total / take;
+    const indices = Array.from({ length: take }, (_, i) => Math.floor(i * step));
+    const picked = await db
+      .select({
+        content: sourceChunks.content,
+        metadata: sourceChunks.metadata,
+        sourceTitle: sources.title,
+        chunkIndex: sourceChunks.chunkIndex,
+      })
+      .from(sourceChunks)
+      .innerJoin(sources, eq(sourceChunks.sourceId, sources.id))
+      .where(
+and(eq(sourceChunks.sourceId, sourceId), inArray(sourceChunks.chunkIndex, indices)),
+      )
+      .orderBy(asc(sourceChunks.chunkIndex));
+    rows.push(...picked);
+  }
+  return rows;
+}
+
 export class SubjectGoneError extends Error {
   constructor() {
     super("Subject was deleted before its concept tree was generated");
@@ -74,17 +117,7 @@ export async function generateConceptTree(params: GenerateConceptTreeParams) {
   const { model } = await getUserChatModel(params.userId, "reasoning");
   await params.onProgress?.(10, "reading sources");
 
-  const sampleChunks = await db
-    .select({
-      content: sourceChunks.content,
-      metadata: sourceChunks.metadata,
-      sourceTitle: sources.title,
-    })
-    .from(sourceChunks)
-    .innerJoin(sources, eq(sourceChunks.sourceId, sources.id))
-    .where(eq(sourceChunks.subjectId, subject.id))
-    .orderBy(asc(sourceChunks.chunkIndex))
-    .limit(14);
+  const sampleChunks = await sampleSubjectChunks(subject.id);
 
   const sourceExcerpts = formatSourceChunksForPrompt(
     sampleChunks.map((c, idx) => ({
@@ -92,7 +125,7 @@ export async function generateConceptTree(params: GenerateConceptTreeParams) {
       sourceTitle: c.sourceTitle,
       pageNumber: c.metadata.pageNumber,
       headingPath: c.metadata.headingPath,
-      content: c.content.slice(0, 900),
+      content: c.content.slice(0, EXCERPT_CHARS),
     })),
   );
 
