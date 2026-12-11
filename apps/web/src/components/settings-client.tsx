@@ -10,6 +10,7 @@ import { useTheme } from "@/components/theme-provider";
 import type { OAuthProviderId } from "@/server/auth";
 import type { PublicParserConfig } from "@/server/parser-config";
 import type { StorageRuntimeInfo } from "@/server/storage";
+import { Select } from "@/components/select";
 
 export interface ProviderSummary {
   id: string;
@@ -464,19 +465,17 @@ export function SettingsClient({
             <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
               {t("providerType")}
             </label>
-            <select
+            <Select<ProviderSummary["providerType"]>
               value={providerType}
-              onChange={(e) =>
-                setProviderType(e.target.value as ProviderSummary["providerType"])
-              }
-              className="select"
-            >
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-              <option value="google">Google Gemini</option>
-              <option value="openai_compatible">OpenAI-Compatible (DeepSeek / OpenRouter)</option>
-              <option value="ollama">Ollama (Local)</option>
-            </select>
+              onChange={setProviderType}
+              options={[
+                { value: "openai", label: "OpenAI" },
+                { value: "anthropic", label: "Anthropic" },
+                { value: "google", label: "Google Gemini" },
+                { value: "openai_compatible", label: "OpenAI-Compatible (DeepSeek / OpenRouter)" },
+                { value: "ollama", label: "Ollama (Local)" },
+              ]}
+            />
           </div>
 
           <div>
@@ -627,23 +626,22 @@ export function SettingsClient({
                 <label className="mb-1 block text-[11px] font-medium text-[var(--color-mute)]">
                   {t("selectProvider")}
                 </label>
-                <select
+                <Select
                   value={routesState[role].providerConfigId}
-                  onChange={(e) =>
+                  onChange={(providerConfigId) =>
                     setRoutesState((prev) => ({
                       ...prev,
-                      [role]: { ...prev[role], providerConfigId: e.target.value },
+                      [role]: { ...prev[role], providerConfigId },
                     }))
                   }
-                  className="select"
-                >
-                  <option value="">--</option>
-                  {providers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.providerType})
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "--" },
+                    ...providers.map((p) => ({
+                      value: p.id,
+                      label: `${p.name} (${p.providerType})`,
+                    })),
+                  ]}
+                />
               </div>
               <div className={role === "embedding" ? "md:col-span-2" : "md:col-span-4"}>
                 <label className="mb-1 block text-[11px] font-medium text-[var(--color-mute)]">
@@ -774,22 +772,19 @@ export function SettingsClient({
             <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
               {t("defaultPdfParserLabel")}
             </label>
-            <select
+            <Select<PublicParserConfig["defaultPdfParser"]>
               disabled={!isAdmin}
               value={parserCfg.defaultPdfParser}
-              onChange={(e) =>
-                setParserCfg((prev) => ({
-                  ...prev,
-                  defaultPdfParser: e.target.value as PublicParserConfig["defaultPdfParser"],
-                }))
+              onChange={(defaultPdfParser) =>
+                setParserCfg((prev) => ({ ...prev, defaultPdfParser }))
               }
-              className="select"
-            >
-              <option value="auto">Auto (Text PDF → Fallback Vision/External)</option>
-              <option value="builtin-pdf">Built-in Text PDF (unpdf)</option>
-              <option value="vision-pdf">Multimodal Vision LLM (Scanned PDF + LaTeX)</option>
-              <option value="external-http">External HTTP (Docling / MinerU)</option>
-            </select>
+              options={[
+                { value: "auto", label: "Auto (Text PDF → Fallback Vision/External)" },
+                { value: "builtin-pdf", label: "Built-in Text PDF (unpdf)" },
+                { value: "vision-pdf", label: "Multimodal Vision LLM (Scanned PDF + LaTeX)" },
+                { value: "external-http", label: "External HTTP (Docling / MinerU)" },
+              ]}
+            />
           </div>
 
           <div>
@@ -816,22 +811,17 @@ export function SettingsClient({
             <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
               {t("externalPresetLabel")}
             </label>
-            <select
+            <Select<PublicParserConfig["externalPreset"]>
               disabled={!isAdmin}
               value={parserCfg.externalPreset}
-              onChange={(e) =>
-                setParserCfg((prev) => ({
-                  ...prev,
-                  externalPreset: e.target.value as PublicParserConfig["externalPreset"],
-                }))
-              }
-              className="select"
-            >
-              <option value="none">None (Built-in / Vision only)</option>
-              <option value="docling">Docling Serve (HTTP)</option>
-              <option value="mineru">MinerU (HTTP)</option>
-              <option value="generic">Generic Markdown/JSON HTTP Parser</option>
-            </select>
+              onChange={(externalPreset) => setParserCfg((prev) => ({ ...prev, externalPreset }))}
+              options={[
+                { value: "none", label: "None (Built-in / Vision only)" },
+                { value: "docling", label: "Docling Serve (HTTP)" },
+                { value: "mineru", label: "MinerU (HTTP)" },
+                { value: "generic", label: "Generic Markdown/JSON HTTP Parser" },
+              ]}
+            />
           </div>
 
           <div>
@@ -1101,19 +1091,19 @@ export function SettingsClient({
               <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                 {t("ssoPreset")}
               </label>
-              <select
+              <Select<OidcProviderPreset>
                 value={ssoPreset}
-                onChange={(e) => setSsoPreset(e.target.value as OidcProviderPreset)}
-                className="select"
-              >
-                <option value="oidc_generic">Generic OIDC Discovery</option>
-                <option value="keycloak">Keycloak</option>
-                <option value="microsoft_entra">Microsoft Entra ID (Azure AD)</option>
-                <option value="okta">Okta</option>
-                <option value="auth0">Auth0</option>
-                <option value="authentik">Authentik</option>
-                <option value="casdoor">Casdoor</option>
-              </select>
+                onChange={setSsoPreset}
+                options={[
+                  { value: "oidc_generic", label: "Generic OIDC Discovery" },
+                  { value: "keycloak", label: "Keycloak" },
+                  { value: "microsoft_entra", label: "Microsoft Entra ID (Azure AD)" },
+                  { value: "okta", label: "Okta" },
+                  { value: "auth0", label: "Auth0" },
+                  { value: "authentik", label: "Authentik" },
+                  { value: "casdoor", label: "Casdoor" },
+                ]}
+              />
             </div>
 
             <div>

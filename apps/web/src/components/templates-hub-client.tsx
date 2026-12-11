@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { Select } from "@/components/select";
 
 export interface CommunityTemplateSummary {
   id: string;
@@ -469,31 +470,25 @@ export function TemplatesHubClient({
               <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                 {isZh ? "选择科目" : "Subject"}
               </label>
-              <select
+              <Select
                 value={shareSubjectId}
-                onChange={(e) => setShareSubjectId(e.target.value)}
-                className="select"
-              >
-                {mySubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
+                onChange={setShareSubjectId}
+                options={mySubjects.map((s) => ({ value: s.id, label: s.title }))}
+              />
             </div>
 
             <div className="md:col-span-2">
               <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                 {isZh ? "分享类型" : "Share Type"}
               </label>
-              <select
+              <Select<"subject" | "deck">
                 value={shareType}
-                onChange={(e) => setShareType(e.target.value as "subject" | "deck")}
-                className="select"
-              >
-                <option value="subject">{isZh ? "完整科目" : "Full Subject"}</option>
-                <option value="deck">{isZh ? "纯题包 (Deck)" : "Practice Deck"}</option>
-              </select>
+                onChange={setShareType}
+                options={[
+                  { value: "subject", label: isZh ? "完整科目" : "Full Subject" },
+                  { value: "deck", label: isZh ? "纯题包 (Deck)" : "Practice Deck" },
+                ]}
+              />
             </div>
 
             <div className="md:col-span-3">

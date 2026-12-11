@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { Select } from "@/components/select";
 
 export interface AnalyticsPayload {
   selectedSubjectId: string | null;
@@ -174,20 +175,17 @@ export function AnalyticsDashboard({
         </div>
 
         <div className="flex items-center gap-2">
-          <select
+          <Select
             value={data.selectedSubjectId ?? ""}
             disabled={loading}
-            onChange={(e) => handleSubjectFilter(e.target.value)}
-            className="select !w-[220px]"
+            onChange={handleSubjectFilter}
+            className="!w-[220px]"
             aria-label={isZh ? "按科目筛选" : "Filter by subject"}
-          >
-            <option value="">{isZh ? "全部科目（全局统计）" : "All Subjects"}</option>
-            {data.subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: isZh ? "全部科目（全局统计）" : "All Subjects" },
+              ...data.subjects.map((s) => ({ value: s.id, label: s.title })),
+            ]}
+          />
         </div>
       </div>
 

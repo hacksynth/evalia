@@ -31,6 +31,7 @@ import { createDesktopSdkClient } from "../lib/desktop-client.ts";
 import type { DesktopMessages } from "../lib/i18n.ts";
 import type { DesktopStateSnapshot } from "../lib/types.ts";
 import { LogoMark } from "./LogoMark.tsx";
+import { Select } from "./Select";
 
 interface QuickCaptureViewProps {
   state: DesktopStateSnapshot;
@@ -267,25 +268,14 @@ export function QuickCaptureView({ state, t }: QuickCaptureViewProps) {
                 <label htmlFor="qc-subject" className="field-label">
                   {t.quickCapture.targetSubject}
                 </label>
-                <select
+                <Select
                   id="qc-subject"
-                  className="select"
                   value={subjectId}
                   disabled={loadingSubjects || subjects.length === 0}
-                  onChange={(e) => setSubjectId(e.target.value)}
-                >
-                  {subjects.length === 0 ? (
-                    <option value="">
-                      {loadingSubjects ? t.common.loading : t.quickCapture.noSubjects}
-                    </option>
-                  ) : (
-                    subjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.title}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={setSubjectId}
+                  placeholder={loadingSubjects ? t.common.loading : t.quickCapture.noSubjects}
+                  options={subjects.map((sub) => ({ value: sub.id, label: sub.title }))}
+                />
               </div>
 
               <div className="segmented" role="tablist">
@@ -439,16 +429,16 @@ export function QuickCaptureView({ state, t }: QuickCaptureViewProps) {
                   <label htmlFor="qc-parser-mode" className="field-label">
                     {t.quickCapture.parserMode}
                   </label>
-                  <select
+                  <Select<PdfParserMode>
                     id="qc-parser-mode"
-                    className="select"
                     value={parserMode}
-                    onChange={(e) => setParserMode(e.target.value as PdfParserMode)}
-                  >
-                    <option value="auto">{t.quickCapture.parserAuto}</option>
-                    <option value="builtin-pdf">{t.quickCapture.parserBuiltin}</option>
-                    <option value="vision-pdf">{t.quickCapture.parserVision}</option>
-                  </select>
+                    onChange={setParserMode}
+                    options={[
+                      { value: "auto", label: t.quickCapture.parserAuto },
+                      { value: "builtin-pdf", label: t.quickCapture.parserBuiltin },
+                      { value: "vision-pdf", label: t.quickCapture.parserVision },
+                    ]}
+                  />
                 </div>
               </div>
             )}

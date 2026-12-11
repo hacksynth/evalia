@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { Select } from "@/components/select";
 
 export interface ExamListItem {
   id: string;
@@ -202,17 +203,11 @@ export function ExamsClient({
                     <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                       {isZh ? "目标科目" : "Target Subject"}
                     </label>
-                    <select
+                    <Select
                       value={subjectId}
-                      onChange={(e) => setSubjectId(e.target.value)}
-                      className="select"
-                    >
-                      {subjects.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.title}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setSubjectId}
+                      options={subjects.map((s) => ({ value: s.id, label: s.title }))}
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
@@ -242,15 +237,16 @@ export function ExamsClient({
                     <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                       {isZh ? "收敛阈值 (SE)" : "Stop SE Threshold"}
                     </label>
-                    <select
+                    <Select
                       value={catSeThreshold}
-                      onChange={(e) => setCatSeThreshold(Number(e.target.value))}
-                      className="select font-mono"
-                    >
-                      <option value={0.45}>0.45 ({isZh ? "快速摸底" : "Fast"})</option>
-                      <option value={0.38}>0.38 ({isZh ? "均衡推荐" : "Balanced"})</option>
-                      <option value={0.3}>0.30 ({isZh ? "高精度" : "High Precision"})</option>
-                    </select>
+                      onChange={setCatSeThreshold}
+                      className="font-mono"
+                      options={[
+                        { value: 0.45, label: `0.45 (${isZh ? "快速摸底" : "Fast"})` },
+                        { value: 0.38, label: `0.38 (${isZh ? "均衡推荐" : "Balanced"})` },
+                        { value: 0.3, label: `0.30 (${isZh ? "高精度" : "High Precision"})` },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -373,34 +369,30 @@ export function ExamsClient({
                 <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                   {isZh ? "目标科目" : "Subject"}
                 </label>
-                <select
+                <Select
                   value={subjectId}
-                  onChange={(e) => setSubjectId(e.target.value)}
-                  className="select"
-                >
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSubjectId}
+                  options={subjects.map((s) => ({ value: s.id, label: s.title }))}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                   {isZh ? "考查范围" : "Scope"}
                 </label>
-                <select
+                <Select
                   value={scope}
-                  onChange={(e) => setScope(e.target.value as "full_subject" | "weak_nodes")}
-                  className="select"
-                >
-                  <option value="full_subject">
-                    {isZh ? "全科综合覆盖" : "Full Subject Coverage"}
-                  </option>
-                  <option value="weak_nodes">
-                    {isZh ? "薄弱与预警知识点定向突破" : "Weak & At-Risk Concepts Only"}
-                  </option>
-                </select>
+                  onChange={setScope}
+                  options={[
+                    {
+                      value: "full_subject" as const,
+                      label: isZh ? "全科综合覆盖" : "Full Subject Coverage",
+                    },
+                    {
+                      value: "weak_nodes" as const,
+                      label: isZh ? "薄弱与预警知识点定向突破" : "Weak & At-Risk Concepts Only",
+                    },
+                  ]}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
