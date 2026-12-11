@@ -2,7 +2,13 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { type EmbeddingModel, generateText, type LanguageModel } from "ai";
+import {
+  defaultSettingsMiddleware,
+  type EmbeddingModel,
+  generateText,
+  type LanguageModel,
+  wrapLanguageModel,
+} from "ai";
 import type {
   AiModelRole,
   AiProviderType,
@@ -22,7 +28,15 @@ export function createChatModel(config: ResolvedRoleModel): LanguageModel {
       });
       // Keep the Chat Completions API (the SDK default is now the Responses API),
       // so OpenAI-compatible proxies configured via baseUrl keep working.
-      return openai.chat(config.modelId);
+      // Strict JSON schema mode rejects our schemas (optional fields such as a concept
+      // node's `children` must all be listed in `required`), and Gemini's OpenAI
+      // endpoint enforces it, so send json_schema non-strict and let zod validate.
+      return wrapLanguageModel({
+        model: openai.chat(config.modelId),
+        middleware: defaultSettingsMiddleware({
+          settings: { providerOptions: { openai: { strictJsonSchema: false } } },
+        }),
+      });
     }
     case "anthropic": {
       const anthropic = createAnthropic({
