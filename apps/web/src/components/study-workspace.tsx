@@ -144,6 +144,7 @@ export function StudyWorkspace({
 
   // Lesson operations
   const [generatingLesson, setGeneratingLesson] = useState(false);
+  const [streamingLesson, setStreamingLesson] = useState<string | null>(null);
   const [editingLesson, setEditingLesson] = useState(false);
   const [lessonDraft, setLessonDraft] = useState("");
   const [savingLesson, setSavingLesson] = useState(false);
@@ -421,21 +422,76 @@ export function StudyWorkspace({
 
   async function handleGenerateLesson() {
     if (!selectedNode) return;
+    const nodeId = selectedNode.id;
     setGeneratingLesson(true);
+    setStreamingLesson("");
     setFeedbackBanner(null);
     try {
-      const res = await fetch(`/api/nodes/${selectedNode.id}/lesson/generate`, {
+      const res = await fetch(`/api/nodes/${nodeId}/lesson/generate`, {
         method: "POST",
+        headers: { Accept: "application/x-ndjson" },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        notify(data.error ?? "Lesson generation failed", "error");
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!res.ok || !res.body || !contentType.includes("application/x-ndjson")) {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify(data.error ?? "Lesson generation failed", "error");
+          return;
+        }
+        if (data.node) {
+          setNodes((prev) => prev.map((n) => (n.id === data.node.id ? data.node : n)));
+          notify(isZh ? "结构化精讲已生成" : "Structured lesson generated");
+        }
         return;
       }
-      setNodes((prev) => prev.map((n) => (n.id === data.node.id ? data.node : n)));
-      notify(isZh ? "结构化精讲已生成" : "Structured lesson generated");
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let text = "";
+      let finished = false;
+      const handleLine = (line: string) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line) as
+          | { type: "delta"; text: string }
+          | { type: "done"; node: StudyNode }
+          | { type: "error"; error: string };
+        if (event.type === "delta") {
+          text += event.text;
+          setStreamingLesson(text);
+        } else if (event.type === "done") {
+          finished = true;
+          setNodes((prev) => prev.map((n) => (n.id === event.node.id ? event.node : n)));
+          notify(isZh ? "结构化精讲已生成" : "Structured lesson generated");
+        } else {
+          finished = true;
+          notify(event.error || (isZh ? "精讲生成失败" : "Lesson generation failed"), "error");
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newline = buffer.indexOf("\n");
+        while (newline >= 0) {
+          handleLine(buffer.slice(0, newline));
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf("\n");
+        }
+      }
+      buffer += decoder.decode();
+      handleLine(buffer);
+      if (!finished) {
+        notify(
+          isZh ? "精讲生成中断，请重试" : "Lesson stream ended unexpectedly, please retry",
+          "error",
+        );
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Lesson generation failed", "error");
     } finally {
       setGeneratingLesson(false);
+      setStreamingLesson(null);
     }
   }
 
@@ -1082,6 +1138,16 @@ export function StudyWorkspace({
                       <span>{savingLesson ? (isZh ? "保存中..." : "Saving...") : isZh ? "保存讲义" : "Save"}</span>
                     </button>
                   </div>
+                </div>
+              ) : streamingLesson !== null ? (
+                <div aria-live="polite">
+                  {streamingLesson ? (
+                    <MarkdownRenderer content={streamingLesson} />
+                  ) : (
+                    <p className="m-0 text-[14px] text-[var(--color-mute)]">
+                      {isZh ? "正在检索资料并生成精讲..." : "Retrieving sources and drafting the lesson..."}
+                    </p>
+                  )}
                 </div>
               ) : selectedNode.lessonMarkdown ? (
                 <>
