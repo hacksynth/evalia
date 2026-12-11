@@ -20,6 +20,7 @@ import type {
   DesktopStateSnapshot,
   UpdateCheckResult,
 } from "../lib/types.ts";
+import { Select } from "./Select";
 
 interface SettingsPanelProps {
   state: DesktopStateSnapshot;
@@ -117,35 +118,31 @@ export function SettingsPanel({
             <label htmlFor="pref-locale" className="field-label">
               {t.settings.language}
             </label>
-            <select
+            <Select<DesktopPreferences["locale"]>
               id="pref-locale"
-              className="select"
               value={draft.locale}
-              onChange={(e) =>
-                setDraft({ ...draft, locale: e.target.value as DesktopPreferences["locale"] })
-              }
-            >
-              <option value="zh-CN">简体中文</option>
-              <option value="en">English</option>
-            </select>
+              onChange={(locale) => setDraft({ ...draft, locale })}
+              options={[
+                { value: "zh-CN", label: "简体中文" },
+                { value: "en", label: "English" },
+              ]}
+            />
           </div>
 
           <div>
             <label htmlFor="pref-theme" className="field-label">
               {t.settings.theme}
             </label>
-            <select
+            <Select<DesktopPreferences["theme"]>
               id="pref-theme"
-              className="select"
               value={draft.theme}
-              onChange={(e) =>
-                setDraft({ ...draft, theme: e.target.value as DesktopPreferences["theme"] })
-              }
-            >
-              <option value="system">{t.settings.themeSystem}</option>
-              <option value="light">{t.settings.themeLight}</option>
-              <option value="dark">{t.settings.themeDark}</option>
-            </select>
+              onChange={(theme) => setDraft({ ...draft, theme })}
+              options={[
+                { value: "system", label: t.settings.themeSystem },
+                { value: "light", label: t.settings.themeLight },
+                { value: "dark", label: t.settings.themeDark },
+              ]}
+            />
           </div>
         </div>
       </section>

@@ -29,6 +29,7 @@ import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { pollJob } from "@/lib/poll-job";
+import { Select } from "@/components/select";
 
 export interface StudyNode {
   id: string;
@@ -843,32 +844,29 @@ export function StudyWorkspace({
                 <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--color-mute)]">
                   {isZh ? "PDF / 图片解析引擎" : "PDF / IMAGE PARSER"}
                 </label>
-                <select
+                <Select<"auto" | "builtin-pdf" | "vision-pdf" | "external-http">
                   value={parserMode}
-                  onChange={(e) =>
-                    setParserMode(
-                      e.target.value as
-                        | "auto"
-                        | "builtin-pdf"
-                        | "vision-pdf"
-                        | "external-http",
-                    )
-                  }
-                  className="select !h-[30px] text-[12px]"
-                >
-                  <option value="auto">
-                    {isZh ? "自动（文本优先 / 扫描回退）" : "Auto (Text + Fallback)"}
-                  </option>
-                  <option value="builtin-pdf">
-                    {isZh ? "内置文本 PDF (unpdf)" : "Standard Text PDF"}
-                  </option>
-                  <option value="vision-pdf">
-                    {isZh ? "视觉 LLM (扫描件 + LaTeX)" : "Vision LLM (OCR + LaTeX)"}
-                  </option>
-                  <option value="external-http">
-                    {isZh ? "外部插件 (Docling / MinerU)" : "External (Docling / MinerU)"}
-                  </option>
-                </select>
+                  onChange={setParserMode}
+                  className="select-sm"
+                  options={[
+                    {
+                      value: "auto",
+                      label: isZh ? "自动（文本优先 / 扫描回退）" : "Auto (Text + Fallback)",
+                    },
+                    {
+                      value: "builtin-pdf",
+                      label: isZh ? "内置文本 PDF (unpdf)" : "Standard Text PDF",
+                    },
+                    {
+                      value: "vision-pdf",
+                      label: isZh ? "视觉 LLM (扫描件 + LaTeX)" : "Vision LLM (OCR + LaTeX)",
+                    },
+                    {
+                      value: "external-http",
+                      label: isZh ? "外部插件 (Docling / MinerU)" : "External (Docling / MinerU)",
+                    },
+                  ]}
+                />
               </div>
 
               <label className="btn btn-primary btn-sm w-full cursor-pointer">

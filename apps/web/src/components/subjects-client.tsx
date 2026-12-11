@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { Select } from "@/components/select";
 
 export interface SubjectListItem {
   id: string;
@@ -174,14 +175,14 @@ export function SubjectsClient({
               <label className="mb-1 block text-[12px] font-medium text-[var(--color-body)]">
                 {isZh ? "AI 内容语言" : "AI Output Language"}
               </label>
-              <select
+              <Select<"en" | "zh-CN">
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as "en" | "zh-CN")}
-                className="select"
-              >
-                <option value="zh-CN">简体中文</option>
-                <option value="en">English</option>
-              </select>
+                onChange={setLanguage}
+                options={[
+                  { value: "zh-CN", label: "简体中文" },
+                  { value: "en", label: "English" },
+                ]}
+              />
             </div>
           </div>
 
