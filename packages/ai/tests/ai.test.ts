@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSuggestedTestModel } from "../src/providers.ts";
+import { embeddingProviderOptions, getSuggestedTestModel } from "../src/providers.ts";
 import { rubricGradingOutputSchema } from "../src/schemas.ts";
 
 test("getSuggestedTestModel returns defaults for all providers", () => {
@@ -26,4 +26,24 @@ test("rubricGradingOutputSchema validates structured AI grading payload", () => 
     improvedAnswerExample: "Sample reference answer.",
   });
   assert.equal(parsed.suggestedFsrsRating, 3);
+});
+
+test("embeddingProviderOptions requests the pgvector dimension from each provider", () => {
+  const base = { role: "embedding" as const, apiKey: null, baseUrl: null, modelId: "m" };
+  assert.deepEqual(
+    embeddingProviderOptions({ ...base, providerType: "google", name: "g" }, 1536),
+    { google: { outputDimensionality: 1536 } },
+  );
+  assert.deepEqual(
+    embeddingProviderOptions({ ...base, providerType: "openai", name: "o" }, 1536),
+    { openai: { dimensions: 1536 } },
+  );
+  assert.deepEqual(
+    embeddingProviderOptions({ ...base, providerType: "openai_compatible", name: "magpie" }, 768),
+    { magpie: { dimensions: 768 }, openaiCompatible: { dimensions: 768 } },
+  );
+  assert.deepEqual(
+    embeddingProviderOptions({ ...base, providerType: "anthropic", name: "a" }, 1536),
+    {},
+  );
 });

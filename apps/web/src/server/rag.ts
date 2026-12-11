@@ -1,4 +1,4 @@
-import { embed, embedMany } from "@evalia/ai";
+import { embed, embedMany, embeddingProviderOptions } from "@evalia/ai";
 import { type ChunkMetadata, db, type SourceCitation, sourceChunks, sources } from "@evalia/db";
 import { eq, sql } from "drizzle-orm";
 import { getUserEmbeddingModel } from "./ai-router";
@@ -29,6 +29,7 @@ export async function embedTextsForUser(
     const { embeddings } = await embedMany({
       model: emb.model,
       values: texts,
+      providerOptions: embeddingProviderOptions(emb.resolved, EXPECTED_EMBEDDING_DIM),
     });
 
     const normalized = embeddings.map((vec) =>
@@ -65,6 +66,7 @@ export async function retrieveSubjectChunks(params: {
       const { embedding } = await embed({
         model: emb.model,
         value: params.query.slice(0, 2000),
+        providerOptions: embeddingProviderOptions(emb.resolved, EXPECTED_EMBEDDING_DIM),
       });
 
       if (embedding.length === EXPECTED_EMBEDDING_DIM) {
