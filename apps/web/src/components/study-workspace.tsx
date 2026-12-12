@@ -129,6 +129,7 @@ export function StudyWorkspace({
   // Concept Tree operations
   const [newNodeTitle, setNewNodeTitle] = useState("");
   const [generatingTree, setGeneratingTree] = useState(false);
+  const [confirmingTreeReplace, setConfirmingTreeReplace] = useState(false);
 
   // Source ingestion
   const [urlInput, setUrlInput] = useState("");
@@ -243,14 +244,24 @@ export function StudyWorkspace({
     }
   }
 
-  async function handleGenerateTree() {
+  function handleGenerateTree() {
+    if (nodes.length > 0) {
+      setConfirmingTreeReplace(true);
+      return;
+    }
+    void runGenerateTree();
+  }
+
+  async function runGenerateTree() {
+    setConfirmingTreeReplace(false);
     setGeneratingTree(true);
     setFeedbackBanner(null);
     try {
+      // Regenerating always replaces the tree: appending a second AI tree only duplicates nodes.
       const res = await fetch(`/api/subjects/${subject.id}/tree/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Prefer: "respond-async" },
-        body: JSON.stringify({ replaceExisting: nodes.length === 0 }),
+        body: JSON.stringify({ replaceExisting: true }),
       });
       let data = await res.json();
       if (!res.ok) {
@@ -268,7 +279,10 @@ export function StudyWorkspace({
         data = { insertedCount: job.result?.insertedCount ?? 0, nodes: fresh?.nodes ?? nodes };
       }
       setNodes(data.nodes);
-      if (data.nodes.length > 0 && !selectedNodeId) {
+      if (
+        data.nodes.length > 0 &&
+        !data.nodes.some((n: StudyNode) => n.id === selectedNodeId)
+      ) {
         setSelectedNodeId(data.nodes[0].id);
       }
       notify(
@@ -836,12 +850,45 @@ export function StudyWorkspace({
                       ? isZh
                         ? "生成中..."
                         : "Generating..."
-                      : isZh
-                        ? "AI 生成知识树"
-                        : "AI Build Tree"}
+                      : nodes.length > 0
+                        ? isZh
+                          ? "AI 重新生成知识树"
+                          : "AI Rebuild Tree"
+                        : isZh
+                          ? "AI 生成知识树"
+                          : "AI Build Tree"}
                   </span>
                 </button>
               </div>
+              {confirmingTreeReplace && !generatingTree ? (
+                <div
+                  role="alertdialog"
+                  aria-label={isZh ? "确认重新生成知识树" : "Confirm tree rebuild"}
+                  className="mb-2 rounded-[6px] border border-[var(--color-hairline)] bg-[var(--color-canvas-elevated)] p-2.5"
+                >
+                  <p className="m-0 mb-2 text-[12.5px] text-[var(--color-body)]">
+                    {isZh
+                      ? `将删除现有 ${nodes.length} 个节点（含精讲、练习关联和掌握度），再用 AI 重新生成。`
+                      : `This deletes all ${nodes.length} nodes (lessons, practice links and mastery included) and builds a new tree.`}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void runGenerateTree()}
+                      className="btn btn-danger btn-sm flex-1"
+                    >
+                      {isZh ? "替换" : "Replace"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingTreeReplace(false)}
+                      className="btn btn-secondary btn-sm flex-1"
+                    >
+                      {isZh ? "取消" : "Cancel"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="flex-1 overflow-y-auto pr-0.5">
                 {orderedNodes.length === 0 ? (

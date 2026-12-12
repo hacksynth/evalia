@@ -4,6 +4,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-rou
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -131,18 +132,38 @@ export default function SubjectDetailScreen() {
     });
   };
 
-  const handleGenerateTree = async () => {
+  const runGenerateTree = async () => {
     if (!client || !id) return;
     setGeneratingTree(true);
     setError(null);
     try {
-      await client.runConceptTreeGeneration(id);
+      // Regenerating always replaces the tree: appending a second AI tree only duplicates nodes.
+      await client.runConceptTreeGeneration(id, { replaceExisting: true });
       await loadDetail(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setGeneratingTree(false);
     }
+  };
+
+  const handleGenerateTree = () => {
+    if (nodes.length === 0) {
+      void runGenerateTree();
+      return;
+    }
+    Alert.alert(
+      t.subjectDetail.rebuildTreeTitle,
+      fmt(t.subjectDetail.rebuildTreeBody, { count: nodes.length }),
+      [
+        { text: t.common.cancel, style: "cancel" },
+        {
+          text: t.subjectDetail.rebuildTreeConfirm,
+          style: "destructive",
+          onPress: () => void runGenerateTree(),
+        },
+      ],
+    );
   };
 
   const renderTreeItem = (item: TreeItem, level: number) => {
@@ -286,7 +307,7 @@ export default function SubjectDetailScreen() {
             </Text>
             {isOnline ? (
               <Pressable
-                onPress={() => void handleGenerateTree()}
+                onPress={handleGenerateTree}
                 disabled={generatingTree}
                 style={({ pressed }) => [
                   styles.inlineAction,
@@ -316,7 +337,7 @@ export default function SubjectDetailScreen() {
                 isOnline ? (
                   <Button
                     label={t.subjectDetail.generateTree}
-                    onPress={() => void handleGenerateTree()}
+                    onPress={handleGenerateTree}
                     loading={generatingTree}
                   />
                 ) : undefined
