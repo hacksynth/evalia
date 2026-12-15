@@ -17,8 +17,8 @@
     "@evalia/sdk": "workspace:*",
     "@tauri-apps/api": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.2.2",
-    "lucide-react": "^1.89.0",
-    "react": "^19.1.0",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
