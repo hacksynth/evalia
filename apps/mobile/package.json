@@ -16,7 +16,7 @@
     "@evalia/core": "workspace:*",
     "@evalia/sdk": "workspace:*",
     "@expo/vector-icons": "^14.1.0",
-    "@react-native-community/netinfo": "11.4.1",
+    "@react-native-community/netinfo": "12.0.1",
     "expo": "~53.0.9",
     "expo-camera": "~16.1.6",
     "expo-constants": "~17.1.6",
