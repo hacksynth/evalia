@@ -100,8 +100,8 @@ importers:
         specifier: ~5.0.7
         version: 5.0.7(4b8793e125d38f20c8a064934732825d)
       expo-secure-store:
-        specifier: ~14.2.3
-        version: 14.2.4(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0)))(react-native-webview@13.13.5(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))
+        specifier: ~58.0.4
+        version: 58.0.4(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0)))(react-native-webview@13.13.5(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))
       expo-share-intent:
         specifier: ^4.1.2
         version: 4.1.2(0b8f6e76cad8f87ba7a31609c30f33ab)
@@ -398,6 +398,10 @@ packages:
     resolution: {integrity: sha512-xjNUVINWex7s4U0vESYwa8ChCBnmvhCQ6nkAdnhM8WYPlhXvU9D9fPurOSYQLV4FwcNXacDkN/MWIPNHsTI2OA==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/generator@7.29.19':
+    resolution: {integrity: sha512-P2hbWVD3zUH/mqEj1AfNmyVcyWsSlTP1UyEIY9rd1fGjtapJR07DHIOvAGvDsgownmx/TUGK47MB1hbl3hIf7g==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/helper-annotate-as-pure@7.29.17':
     resolution: {integrity: sha512-fvR+p3NNtZADSaekH7R5hVcv8uv0kDCXWlro7XVlH867QOLHs+u1e6NVcmCX7TUJNL9nqIVwNcz0Um3Glo0niQ==}
     engines: {node: '>=6.9.0'}
@@ -491,6 +495,11 @@ packages:
 
   '@babel/parser@7.29.17':
     resolution: {integrity: sha512-I+0olVqWMm9bimQJc/5B3jn1nivNDXtnMtDVs07XdHzZLcWa2N/mlCTPmAsQg95QcKoXSuFD2Yz4fwdtoyk7DQ==}
+    engines: {node: '>=6.0.0'}
+    hasBin: true
+
+  '@babel/parser@7.29.19':
+    resolution: {integrity: sha512-zLFoY8ICIT25yZLAN+y6TwE6B2tCqS0N68EKlsIIaF+7l2uYt10aytozcrz8rd3NIyYSJmDPw1cGmsHj0ePprg==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -872,8 +881,16 @@ packages:
     resolution: {integrity: sha512-q+CnfQcmNfDdOUARkt9FWtdR0HPOCcyQBj1Z7l2SOpFIfUB/XI3dXS0B5UOlZWwQCun80xVhgcv4ip6w128u9g==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/traverse@7.29.18':
+    resolution: {integrity: sha512-4d9bEGBJqWmJAih7+fkSQQIzcnmzhXhk4Y7s3iBNj+EMBN/IkmX//3wa0HG0hH4vzf0oJfbqg0FWCmVn7rTFAQ==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/types@7.29.17':
     resolution: {integrity: sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q==}
+    engines: {node: '>=6.9.0'}
+
+  '@babel/types@7.29.18':
+    resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
   '@better-auth/core@1.7.30':
@@ -3506,8 +3523,8 @@ packages:
       react-native-reanimated:
         optional: true
 
-  expo-secure-store@14.2.4:
-    resolution: {integrity: sha512-ePaz4fnTitJJZjAiybaVYGfLWWyaEtepZC+vs9ZBMhQMfG5HUotIcVsDaSo3FnwpHmgwsLVPY2qFeryI6AtULw==}
+  expo-secure-store@58.0.4:
+    resolution: {integrity: sha512-NOsccElIP6A/uVli0qLKgM4LJfvJgrz7fFgV72F1dAPgKnYDpiG5ppNK88k1MZxwb1DCDSKYKA+qMI4kxPPzMg==}
     peerDependencies:
       expo: '*'
 
@@ -5742,6 +5759,14 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       jsesc: 3.1.0
 
+  '@babel/generator@7.29.19':
+    dependencies:
+      '@babel/parser': 7.29.19
+      '@babel/types': 7.29.18
+      '@jridgewell/gen-mapping': 0.3.13
+      '@jridgewell/trace-mapping': 0.3.31
+      jsesc: 3.1.0
+
   '@babel/helper-annotate-as-pure@7.29.17':
     dependencies:
       '@babel/types': 7.29.17
@@ -5791,7 +5816,7 @@ snapshots:
     dependencies:
       '@babel/helper-skip-transparent-expression-wrappers': 7.29.17
       '@babel/traverse': 7.29.17
-      '@babel/types': 7.29.17
+      '@babel/types': 7.29.18
     transitivePeerDependencies:
       - supports-color
 
@@ -5813,7 +5838,7 @@ snapshots:
 
   '@babel/helper-optimise-call-expression@7.29.17':
     dependencies:
-      '@babel/types': 7.29.17
+      '@babel/types': 7.29.18
 
   '@babel/helper-plugin-utils@7.29.17': {}
 
@@ -5852,7 +5877,7 @@ snapshots:
     dependencies:
       '@babel/template': 7.29.17
       '@babel/traverse': 7.29.17
-      '@babel/types': 7.29.17
+      '@babel/types': 7.29.18
     transitivePeerDependencies:
       - supports-color
 
@@ -5871,6 +5896,10 @@ snapshots:
   '@babel/parser@7.29.17':
     dependencies:
       '@babel/types': 7.29.17
+
+  '@babel/parser@7.29.19':
+    dependencies:
+      '@babel/types': 7.29.18
 
   '@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.17)':
     dependencies:
@@ -6303,7 +6332,24 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@babel/traverse@7.29.18':
+    dependencies:
+      '@babel/code-frame': 7.29.17
+      '@babel/generator': 7.29.19
+      '@babel/helper-globals': 7.29.17
+      '@babel/parser': 7.29.19
+      '@babel/template': 7.29.17
+      '@babel/types': 7.29.18
+      debug: 4.4.3
+    transitivePeerDependencies:
+      - supports-color
+
   '@babel/types@7.29.17':
+    dependencies:
+      '@babel/helper-string-parser': 7.29.17
+      '@babel/helper-validator-identifier': 7.29.17
+
+  '@babel/types@7.29.18':
     dependencies:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
@@ -7358,7 +7404,7 @@ snapshots:
   '@react-native/codegen@0.79.6(@babel/core@7.29.17)':
     dependencies:
       '@babel/core': 7.29.17
-      '@babel/parser': 7.29.17
+      '@babel/parser': 7.29.19
       glob: 7.2.3
       hermes-parser: 0.25.1
       invariant: 2.2.4
@@ -8817,7 +8863,7 @@ snapshots:
       - supports-color
       - webpack
 
-  expo-secure-store@14.2.4(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0)))(react-native-webview@13.13.5(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0)):
+  expo-secure-store@58.0.4(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0)))(react-native-webview@13.13.5(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0)):
     dependencies:
       expo: 53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0)))(react-native-webview@13.13.5(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.0.0))(react@19.0.0)
 
@@ -9842,7 +9888,7 @@ snapshots:
   metro-source-map@0.82.5:
     dependencies:
       '@babel/traverse': 7.29.17
-      '@babel/traverse--for-generate-function-map': '@babel/traverse@7.29.17'
+      '@babel/traverse--for-generate-function-map': '@babel/traverse@7.29.18'
       '@babel/types': 7.29.17
       flow-enums-runtime: 0.0.6
       invariant: 2.2.4
@@ -9868,7 +9914,7 @@ snapshots:
   metro-transform-plugins@0.82.5:
     dependencies:
       '@babel/core': 7.29.17
-      '@babel/generator': 7.29.17
+      '@babel/generator': 7.29.19
       '@babel/template': 7.29.17
       '@babel/traverse': 7.29.17
       flow-enums-runtime: 0.0.6
@@ -9879,9 +9925,9 @@ snapshots:
   metro-transform-worker@0.82.5:
     dependencies:
       '@babel/core': 7.29.17
-      '@babel/generator': 7.29.17
-      '@babel/parser': 7.29.17
-      '@babel/types': 7.29.17
+      '@babel/generator': 7.29.19
+      '@babel/parser': 7.29.19
+      '@babel/types': 7.29.18
       flow-enums-runtime: 0.0.6
       metro: 0.82.5
       metro-babel-transformer: 0.82.5
