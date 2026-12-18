@@ -1,4 +1,4 @@
-import { catQuestionOutputSchema, generateObject, languageInstruction } from "@evalia/ai";
+import { catQuestionOutputSchema, generateJsonObject, languageInstruction } from "@evalia/ai";
 import {
   buildCatConceptBreakdown,
   createInitialFsrsCard,
@@ -122,7 +122,7 @@ export async function produceAdaptiveCatQuestion(params: {
       model = (await getUserChatModel(userId, "reasoning")).model;
     }
 
-    const { object } = await generateObject({
+    const { object } = await generateJsonObject({
       model,
       schema: catQuestionOutputSchema,
       system: [

@@ -1,4 +1,4 @@
-import { generateObject, languageInstruction, rubricGradingOutputSchema } from "@evalia/ai";
+import { generateJsonObject, languageInstruction, rubricGradingOutputSchema } from "@evalia/ai";
 import {
   type CatResponseObservation,
   estimateCatAbility,
@@ -115,7 +115,7 @@ export async function POST(
     } else {
       try {
         const { model } = await getUserChatModel(user.id, "fast");
-        const { object } = await generateObject({
+        const { object } = await generateJsonObject({
           model,
           schema: rubricGradingOutputSchema,
           system: [

@@ -10,4 +10,5 @@ export {
 export * from "./prompts.ts";
 export * from "./providers.ts";
 export * from "./schemas.ts";
+export * from "./structured.ts";
 export * from "./types.ts";

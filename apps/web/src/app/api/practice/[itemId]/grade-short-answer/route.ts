@@ -1,4 +1,4 @@
-import { buildRubricGradingPrompt, generateObject, rubricGradingOutputSchema } from "@evalia/ai";
+import { buildRubricGradingPrompt, generateJsonObject, rubricGradingOutputSchema } from "@evalia/ai";
 import { conceptNodes, db, practiceItems, subjects } from "@evalia/db";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -77,7 +77,7 @@ export async function POST(
       locale: row.subjectLanguage,
     });
 
-    const { object } = await generateObject({
+    const { object } = await generateJsonObject({
       model,
       schema: rubricGradingOutputSchema,
       system,
