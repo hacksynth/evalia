@@ -144,12 +144,21 @@ export function StudyWorkspace({
   const [importIntoSelectedNode, setImportIntoSelectedNode] = useState(false);
 
   // Lesson operations
-  const [generatingLesson, setGeneratingLesson] = useState(false);
-  const [streamingLesson, setStreamingLesson] = useState<string | null>(null);
+  const [generatingLessonNodeId, setGeneratingLessonNodeId] = useState<string | null>(null);
+  const [streamingLesson, setStreamingLesson] = useState<{ nodeId: string; text: string } | null>(
+    null,
+  );
   const [editingLesson, setEditingLesson] = useState(false);
   const [lessonDraft, setLessonDraft] = useState("");
   const [savingLesson, setSavingLesson] = useState(false);
   const [generatingPractice, setGeneratingPractice] = useState(false);
+
+  // Streaming output belongs to the node that started it, so switching nodes mid-generation
+  // never hides the lesson already stored on the newly selected node.
+  const activeStreamingLesson =
+    streamingLesson && streamingLesson.nodeId === selectedNodeId ? streamingLesson : null;
+  const generatingLesson = generatingLessonNodeId !== null;
+  const generatingSelectedLesson = generatingLessonNodeId === selectedNodeId;
 
   // Highlight selection for Tutor
   const [quotedExcerpt, setQuotedExcerpt] = useState<string>("");
@@ -437,8 +446,8 @@ export function StudyWorkspace({
   async function handleGenerateLesson() {
     if (!selectedNode) return;
     const nodeId = selectedNode.id;
-    setGeneratingLesson(true);
-    setStreamingLesson("");
+    setGeneratingLessonNodeId(nodeId);
+    setStreamingLesson({ nodeId, text: "" });
     setFeedbackBanner(null);
     try {
       const res = await fetch(`/api/nodes/${nodeId}/lesson/generate`, {
@@ -472,7 +481,7 @@ export function StudyWorkspace({
           | { type: "error"; error: string };
         if (event.type === "delta") {
           text += event.text;
-          setStreamingLesson(text);
+          setStreamingLesson({ nodeId, text });
         } else if (event.type === "done") {
           finished = true;
           setNodes((prev) => prev.map((n) => (n.id === event.node.id ? event.node : n)));
@@ -504,8 +513,8 @@ export function StudyWorkspace({
     } catch (err) {
       notify(err instanceof Error ? err.message : "Lesson generation failed", "error");
     } finally {
-      setGeneratingLesson(false);
-      setStreamingLesson(null);
+      setGeneratingLessonNodeId((current) => (current === nodeId ? null : current));
+      setStreamingLesson((current) => (current?.nodeId === nodeId ? null : current));
     }
   }
 
@@ -1102,7 +1111,7 @@ export function StudyWorkspace({
                   >
                     <Sparkles size={13} />
                     <span>
-                      {generatingLesson
+                      {generatingSelectedLesson
                         ? isZh
                           ? "生成中..."
                           : "Generating..."
@@ -1186,18 +1195,22 @@ export function StudyWorkspace({
                     </button>
                   </div>
                 </div>
-              ) : streamingLesson !== null ? (
+              ) : activeStreamingLesson?.text ? (
                 <div aria-live="polite">
-                  {streamingLesson ? (
-                    <MarkdownRenderer content={streamingLesson} />
-                  ) : (
-                    <p className="m-0 text-[14px] text-[var(--color-mute)]">
-                      {isZh ? "正在检索资料并生成精讲..." : "Retrieving sources and drafting the lesson..."}
-                    </p>
-                  )}
+                  <MarkdownRenderer content={activeStreamingLesson.text} />
                 </div>
               ) : selectedNode.lessonMarkdown ? (
                 <>
+                  {activeStreamingLesson ? (
+                    <div
+                      aria-live="polite"
+                      className="mb-4 rounded-[6px] border border-[var(--color-hairline)] bg-[var(--color-canvas-elevated)] px-3.5 py-2.5 text-[12px] text-[var(--color-mute)]"
+                    >
+                      {isZh
+                        ? "正在检索资料并重新生成精讲，生成后将自动替换当前内容..."
+                        : "Retrieving sources and regenerating the lesson; the current lesson stays visible until new content arrives..."}
+                    </div>
+                  ) : null}
                   <MarkdownRenderer
                     content={selectedNode.lessonMarkdown}
                     citations={selectedNode.sourceCitations}
@@ -1208,6 +1221,12 @@ export function StudyWorkspace({
                       : "Tip: Highlight any text in the lesson to quote it directly into the Context AI Tutor."}
                   </div>
                 </>
+              ) : activeStreamingLesson ? (
+                <div aria-live="polite">
+                  <p className="m-0 text-[14px] text-[var(--color-mute)]">
+                    {isZh ? "正在检索资料并生成精讲..." : "Retrieving sources and drafting the lesson..."}
+                  </p>
+                </div>
               ) : (
                 <div className="feature-card text-center py-10">
                   <p className="m-0 text-[14px] text-[var(--color-body)]">
