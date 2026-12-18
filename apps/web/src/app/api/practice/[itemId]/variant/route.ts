@@ -1,4 +1,4 @@
-import { buildVariantPrompt, generateObject, practiceItemOutputSchema } from "@evalia/ai";
+import { buildVariantPrompt, generateJsonObject, practiceItemOutputSchema } from "@evalia/ai";
 import { conceptNodes, db, practiceItems, practiceReviews, subjects } from "@evalia/db";
 import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -48,7 +48,7 @@ export async function POST(
       locale: row.subjectLanguage,
     });
 
-    const { object } = await generateObject({
+    const { object } = await generateJsonObject({
       model,
       schema: practiceItemOutputSchema,
       system,

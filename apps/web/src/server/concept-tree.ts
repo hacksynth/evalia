@@ -3,7 +3,7 @@ import {
   type ConceptTreeNodeOutput,
   conceptTreeOutputSchema,
   formatSourceChunksForPrompt,
-  generateObject,
+  generateJsonObject,
 } from "@evalia/ai";
 import { conceptNodes, db, sourceChunks, sources, subjects } from "@evalia/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -138,7 +138,7 @@ export async function generateConceptTree(params: GenerateConceptTreeParams) {
   });
 
   await params.onProgress?.(25, "generating");
-  const { object } = await generateObject({
+  const { object } = await generateJsonObject({
     model,
     schema: conceptTreeOutputSchema,
     system,

@@ -1,4 +1,4 @@
-import { examGenerationOutputSchema, generateObject, languageInstruction } from "@evalia/ai";
+import { examGenerationOutputSchema, generateJsonObject, languageInstruction } from "@evalia/ai";
 import { conceptNodes, db, examQuestions, exams, subjects } from "@evalia/db";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
       )
       .join("\n");
 
-    const { object } = await generateObject({
+    const { object } = await generateJsonObject({
       model,
       schema: examGenerationOutputSchema,
       system: [

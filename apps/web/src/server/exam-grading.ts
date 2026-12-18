@@ -1,7 +1,7 @@
 import {
   buildRubricGradingPrompt,
   diagnosticSynthesisSchema,
-  generateObject,
+  generateJsonObject,
   languageInstruction,
   rubricGradingOutputSchema,
 } from "@evalia/ai";
@@ -159,7 +159,7 @@ export async function gradeExam({ examId, userId, onProgress }: GradeExamParams)
             userAnswer: textAnswer,
             locale: subject.language,
           });
-          const { object } = await generateObject({
+          const { object } = await generateJsonObject({
             model: reasoningModel,
             schema: rubricGradingOutputSchema,
             system,
@@ -336,7 +336,7 @@ export async function gradeExam({ examId, userId, onProgress }: GradeExamParams)
 
   if (reasoningModel && conceptBreakdown.length > 0) {
     try {
-      const { object } = await generateObject({
+      const { object } = await generateJsonObject({
         model: reasoningModel,
         schema: diagnosticSynthesisSchema,
         system: `Synthesize a crisp, actionable post-exam diagnostic report from the concept breakdown. ${languageInstruction(subject.language)}`,

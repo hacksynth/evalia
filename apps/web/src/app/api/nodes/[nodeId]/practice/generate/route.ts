@@ -1,7 +1,7 @@
 import {
   buildPracticeGenerationPrompt,
   formatSourceChunksForPrompt,
-  generateObject,
+  generateJsonObject,
   practiceBatchOutputSchema,
 } from "@evalia/ai";
 import { createInitialFsrsCard } from "@evalia/core";
@@ -78,7 +78,7 @@ export async function POST(
       locale: owned.subject.language,
     });
 
-    const { object } = await generateObject({
+    const { object } = await generateJsonObject({
       model,
       schema: practiceBatchOutputSchema,
       system,

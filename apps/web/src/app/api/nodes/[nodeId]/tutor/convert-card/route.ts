@@ -1,4 +1,4 @@
-import { generateObject, languageInstruction, practiceItemOutputSchema } from "@evalia/ai";
+import { generateJsonObject, languageInstruction, practiceItemOutputSchema } from "@evalia/ai";
 import { createInitialFsrsCard } from "@evalia/core";
 import { conceptNodes, db, practiceItems, subjects } from "@evalia/db";
 import { and, eq } from "drizzle-orm";
@@ -41,7 +41,7 @@ export async function POST(
 
   try {
     const { model } = await getUserChatModel(user.id, "fast");
-    const { object } = await generateObject({
+    const { object } = await generateJsonObject({
       model,
       schema: practiceItemOutputSchema,
       system: `Convert the learner's study confusion or tutor insight into 1 sharp active-recall practice item of type "${parsed.data.preferredType}". If short_answer, include 2-3 rubric criteria. ${languageInstruction(owned.subject.language)}`,
