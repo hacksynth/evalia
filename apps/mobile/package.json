@@ -44,7 +44,7 @@
     "react-native-webview": "13.13.5"
   },
   "devDependencies": {
-    "@babel/core": "^7.26.10",
+    "@babel/core": "^8.1.9",
     "@expo/config-plugins": "~10.1.0",
     "@types/node": "^22.13.10",
     "@types/react": "^19.1.2",
