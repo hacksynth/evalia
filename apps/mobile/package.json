@@ -29,7 +29,7 @@
     "expo-router": "~5.0.7",
     "expo-secure-store": "~14.2.3",
     "expo-share-intent": "^4.1.2",
-    "expo-splash-screen": "~0.30.8",
+    "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~15.2.10",
     "expo-status-bar": "~2.2.3",
     "expo-web-browser": "~14.1.6",
