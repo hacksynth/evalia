@@ -17,14 +17,14 @@
     "@evalia/sdk": "workspace:*",
     "@tauri-apps/api": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.2.2",
-    "lucide-react": "^1.89.0",
-    "react": "^19.1.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.5.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.13.10",
-    "@types/react": "^19.1.2",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "^5.8.2",
